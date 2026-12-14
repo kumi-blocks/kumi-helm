@@ -22,8 +22,10 @@ O nome de cada Deployment segue `[bloco]-[nome]-[serviço]-[api|worker]`: o char
 ```sh
 make check     # schema gerado, helm lint --strict, ct lint e helm unittest
 make package   # .dist/*.tgz
-make push      # check + package + push para oci://ghcr.io/kumi-labs/charts (login com o token do gh)
+make publish   # publica em oci://ghcr.io/kumi-labs/charts as versões que ainda não estão lá
 ```
+
+- Publicação: o job `publish` do CI roda `make publish` em todo push na `develop`, depois do `ci-ok`, com o `GITHUB_TOKEN`. Versão já publicada não é sobrescrita: para publicar mudança, suba a `version`. Localmente, `make login` antes.
 
 - Versão: `version` no `Chart.yaml` de cada chart (SemVer). Mudou template ou valor padrão, sobe a versão; o `appVersion` é a versão do serviço.
 - `values.schema.json`: os quatro blocos e o `dev-issuer` compartilham um schema, gerado por `scripts/gen-schema.py` (`make schema`). Não edite o JSON à mão; o CI roda `--check`. O `kumi-postgres` tem o seu.

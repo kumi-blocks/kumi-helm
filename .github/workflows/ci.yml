@@ -36,3 +36,27 @@ jobs:
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: [ci-ok]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-charts
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.3
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin <<<"$TOKEN"
+      - name: Publish unpublished chart versions
+        run: make publish
