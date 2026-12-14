@@ -126,9 +126,16 @@ topics:
     - kura.hold.v1
     - kura.holder.v1
     - kura.fee_package.v1
+    - kura.route.v1
+    - kura.ledger.v1.dlq
+    - kura.asset.v1.dlq
+    - kura.account.v1.dlq
     - kura.balance_key.v1.dlq
     - kura.transaction.v1.dlq
     - kura.hold.v1.dlq
+    - kura.holder.v1.dlq
+    - kura.fee_package.v1.dlq
+    - kura.route.v1.dlq
   image:
     registry: docker.io
     repository: redpandadata/redpanda

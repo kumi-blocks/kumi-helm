@@ -58,6 +58,12 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: kura.transaction.v1
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: kura.route.v1
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: kura.route.v1.dlq
       - equal:
           path: spec.template.spec.containers[0].image
           value: docker.io/redpandadata/redpanda:v26.3.2
