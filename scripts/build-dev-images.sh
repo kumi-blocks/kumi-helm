@@ -2,7 +2,7 @@
 # Builds the service images on the dev environment from the synced workspace, with each repo's own Dockerfile
 # (the Go ones fetch the kumi-labs modules with the gh token as a BuildKit secret), and pushes them to GHCR as
 # ghcr.io/kumi-labs/<image>:dev-<sha>, until the CD pipeline (KUM-72) does it. Writes the tags to
-# environments/dev/images.mk. Usage: DEV_HOST=<ssh alias> scripts/build-dev-images.sh <workspace> [image...]
+# environments/dev/images.mk. Pushing uses the dev host's own docker login for ghcr.io. Usage: DEV_HOST=<ssh alias> scripts/build-dev-images.sh <workspace> [image...]
 set -euo pipefail
 
 : "${DEV_HOST:?set DEV_HOST to the ssh alias of the dev environment}"
@@ -37,8 +37,6 @@ build_cmd() {
 
 make -s -C "$WORKSPACE" dev-sync DEV_HOST="$DEV_HOST" DEV_DIR="$DEV_DIR"
 
-user=$(gh api user -q .login)
-gh auth token | ssh "$DEV_HOST" "docker login ghcr.io -u $user --password-stdin" >/dev/null
 
 touch "$TAGS_FILE"
 for image in "${IMAGES[@]}"; do

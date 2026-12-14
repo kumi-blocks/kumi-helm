@@ -50,15 +50,27 @@ Variáveis:
 - `KURA_DIRECT=1` publica as APIs do Kura no nó (8120, 8121), sem passar pelo Envoy. Desligado por padrão (ADR-0014).
 - `TIMEOUT` (padrão `10m`) do `helm --wait`.
 
-### Por que Makefile e não helmfile
+### Provisório: o Argo CD assume
 
-A composição é um `Makefile` com `helm upgrade --install` por release, e não um helmfile:
+Este `Makefile` é provisório. O estado desejado de cada ambiente vai para o repositório `kumi-labs/kumi-gitops`, aplicado pelo Argo CD (KUM-72, ADR-0015), e este repositório fica só com os charts. Por isso:
 
-- o workspace já é operado por `make` (os `dev-*`, `token`, `smoke`), então não entra uma ferramenta nova para a mesma pessoa e o mesmo fluxo;
-- alguns passos não são releases: o pull secret vem do token do `gh` por stdin, o certificado do Envoy leva o IP do nó, o Redpanda anuncia o IP do nó e o Postgres espera os `Database` do CNPG ficarem prontos. Num helmfile isso vira hooks com shell, o mesmo código num lugar menos visível;
-- são 15 releases num ambiente; a ordem é fixa e cabe em três alvos (`infra`, `observability`, `apps`).
+- `values/` tem um arquivo por release, sem segredo: os valores só nomeiam Secrets. Esses arquivos viram os valores das `Application`;
+- `make dev-secrets` cria todos os Secrets que os valores nomeiam, com os mesmos valores descartáveis do compose (o perfil `local` dos serviços e o `make token` dependem deles). Qualquer um pode ser trocado por variável de ambiente (`PG_OWNER_PASSWORD`, `KURA_APP_PASSWORD`, `VAULT_DEV_TOKEN`…, no topo do `Makefile`). O mecanismo de segredos do KUM-72 substitui esse alvo;
+- não há helmfile: seria uma segunda ferramenta de aplicação, e o Argo CD substitui as duas.
 
-O helmfile passa a valer quando houver vários ambientes com os mesmos releases e diferenças só de valores (staging, clientes BYOC). Os arquivos em `values/` já estão separados por release, então a migração é mecânica.
+| Secret (namespace) | Conteúdo | Usado por |
+|---|---|---|
+| `kumi-pg-dev-<role>` (`kumi-infra`) | `username`, `password` (basic-auth) | `kumi-postgres` (dono e roles) |
+| `vault-dev` (`kumi-infra`) | `root-token` | `vault` (token root do modo dev) |
+| `core-kura-env`, `core-kura-env-kagi` | `DATABASE_URL`, `TENANCY_HASHIRA_CLIENT_SECRET` | `core-kura` (o `-kagi` com `AUTH=kagi`) |
+| `core-kura-admin` | `KURA_PARTITIONS_DATABASE_URL`, `KURA_PROVISIONER_DATABASE_URL` | workers de partição e provisionamento |
+| `core-kura-db-owner`, `platform-hashira-db-owner` | `DATABASE_URL` do dono | migrações |
+| `platform-hashira-env` | `DATABASE_URL` | `platform-hashira` |
+| `platform-kagi-env` | `DATABASE_PASSWORD`, `DATABASE_MIGRATION_PASSWORD`, `KAGI_VAULT_TOKEN` | `platform-kagi` |
+| `platform-kagi-bootstrap` | `kagi-bootstrap.yaml` (clientes e usuários de dev) | `platform-kagi-auth-api`, montado em `/etc/kagi` |
+| `edge-torii-env`, `edge-torii-env-kagi` | `TENANCY_HASHIRA_CLIENT_SECRET` | `edge-torii` |
+
+O `platform-kagi-bootstrap` vem do `config/kagi-bootstrap.yaml` do repo `platform-kagi` (variável `WORKSPACE`, padrão a pasta acima do `kumi-helm`), mais o cliente da plataforma que o Torii usa com `AUTH=kagi`, enquanto ele não está no arquivo do repo.
 
 ### Releases
 
@@ -90,7 +102,7 @@ Todas no IP do nó (`<dev-host>`), por Services `LoadBalancer` do servicelb.
 | 19092 | Kafka (Redpanda, listener externo) | anuncia o IP do nó |
 | 9644 | Admin API do Redpanda | `rpk -X admin.hosts=<dev-host>:9644` |
 | 8088 | Redpanda Console | |
-| 8200 | Vault (API e UI) | token `kumi-dev-root` |
+| 8200 | Vault (API e UI) | token no Secret `vault-dev` |
 | 3000 | Grafana | anônimo como Admin |
 | 9090 | Prometheus | |
 | 4317 / 4318 | OTLP gRPC / HTTP | para processos rodando fora do cluster |
@@ -118,7 +130,7 @@ As imagens são construídas no host de dev a partir do workspace sincronizado e
 scripts/build-dev-images.sh <workspace> [imagem…]   # precisa de DEV_HOST no ambiente
 ```
 
-O script roda o `make dev-sync` do workspace, faz o `docker login` no host com `gh auth token` (por stdin, sem gravar em arquivo do repo), constrói com o `Dockerfile` de cada repo (os de Go recebem o token como secret do BuildKit) e grava as tags em `environments/dev/images.mk`, que o `Makefile` lê.
+O script roda o `make dev-sync` do workspace, constrói com o `Dockerfile` de cada repo (os de Go recebem o token do `gh` como secret do BuildKit, por variável de ambiente, sem arquivo), publica com o `docker login` que o host já tem no ghcr.io e grava as tags em `environments/dev/images.mk`, que o `Makefile` lê.
 
 ### Pull secret
 
@@ -126,7 +138,7 @@ Os pacotes do GHCR são privados. O `make pull-secret` (chamado por `infra` e `a
 
 ### Configuração dos serviços
 
-Cada bloco recebe as variáveis que já lê hoje por ConfigMap (`config`) e Secret (`secretEnv` ou `existingSecret`), via `envFrom`. Todos os workloads recebem `KUMI_ENV=dev` (KUM-70), então o perfil `dev` de cada imagem completa o que faltar; o que o chart define vence. Arquivos (o bootstrap do Kagi, os tenants estáticos do Torii) entram por `files` e são montados em `/config`.
+Cada bloco recebe as variáveis que já lê hoje por ConfigMap (`config`) e pelos Secrets de `make dev-secrets` (`existingSecret`), via `envFrom`. Todos os workloads recebem `KUMI_ENV=dev` (KUM-70), então o perfil `dev` de cada imagem completa o que faltar; o que o chart define vence. Arquivos sem segredo (os tenants estáticos do Torii) entram por `files` e são montados em `/config`; o bootstrap do Kagi vem de um Secret.
 
 ### Outra instalação do Kura (BYOC)
 

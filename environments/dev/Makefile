@@ -8,6 +8,20 @@ AUTH ?= dev-issuer
 KURA_DIRECT ?=
 TIMEOUT ?= 10m
 
+# Dev credentials, the same throwaway values as the compose stack (the local profiles and tools expect them).
+# They live only in the Secrets that make dev-secrets creates; the values files name those Secrets. Override any
+# of them from the environment.
+PG_OWNER_PASSWORD ?= kumi
+KURA_APP_PASSWORD ?= kura_app
+HASHIRA_APP_PASSWORD ?= hashira_app
+KAGI_APP_PASSWORD ?= kagi_app
+VAULT_DEV_TOKEN ?= kumi-dev-root
+DEV_ISSUER_CLIENT_SECRET ?= dev-only
+KAGI_TENANCY_CLIENT_SECRET ?= dev-platform-tenancy
+KAGI_EDGE_CLIENT_SECRET ?= dev-platform-edge
+WORKSPACE ?= $(abspath ../../..)
+KAGI_BOOTSTRAP ?= $(WORKSPACE)/services/platform-kagi/config/kagi-bootstrap.yaml
+
 -include images.mk
 
 NS_OPERATORS := cnpg-system
@@ -28,20 +42,23 @@ GRAFANA_VERSION := 15.0.0
 CHARTS := ../../charts
 SECRETS := .secrets
 NODE_IP = $(firstword $(shell kubectl --kubeconfig $(KUBECONFIG) get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}'))
+PG_HOST := kumi-pg-rw.$(NS_INFRA).svc.cluster.local:5432
+PG_URL = postgres://$(1):$(2)@$(PG_HOST)/$(3)?sslmode=disable
+APPLY_SECRET = kubectl create secret generic $(1) -n $(2) --dry-run=client -o yaml $(3) | kubectl apply -f - >/dev/null
 HELM := helm upgrade --install --wait --timeout $(TIMEOUT)
 KAGI_OVERLAY = $(if $(filter kagi,$(AUTH)),-f values/auth-kagi/$(1).yaml)
 
-.PHONY: up infra observability apps repos namespaces pull-secret edge-cert \
+.PHONY: up infra observability apps repos namespaces pull-secret dev-secrets edge-cert \
 	cnpg postgres redpanda valkey vault otel-collector prometheus tempo loki grafana \
 	dev-issuer platform-hashira platform-kagi core-kura edge-torii kura-external status ports down
 
 up: infra observability apps
 
-infra: repos namespaces pull-secret cnpg postgres redpanda valkey vault
+infra: repos namespaces pull-secret dev-secrets cnpg postgres redpanda valkey vault
 
 observability: repos namespaces prometheus tempo loki otel-collector grafana
 
-apps: namespaces pull-secret edge-cert dev-issuer platform-hashira platform-kagi core-kura edge-torii
+apps: namespaces pull-secret dev-secrets edge-cert dev-issuer platform-hashira platform-kagi core-kura edge-torii
 
 repos:
 	@helm repo add cnpg https://cloudnative-pg.github.io/charts --force-update >/dev/null
@@ -66,6 +83,37 @@ pull-secret:
 		printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' "$$auth" \
 		| kubectl create secret generic ghcr-pull -n $$ns --type=kubernetes.io/dockerconfigjson \
 			--from-file=.dockerconfigjson=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
+
+# Every Secret the dev values name. The Kagi bootstrap is the platform-kagi repo's dev fixture plus the platform
+# client Torii uses under AUTH=kagi, until that client is in the repo's file.
+dev-secrets: namespaces
+	@for r in kumi:$(PG_OWNER_PASSWORD) kura_app:$(KURA_APP_PASSWORD) hashira_app:$(HASHIRA_APP_PASSWORD) kagi_app:$(KAGI_APP_PASSWORD); do \
+		kubectl create secret generic kumi-pg-dev-$$(echo $${r%%:*} | tr _ -) -n $(NS_INFRA) --type=kubernetes.io/basic-auth \
+			--from-literal=username=$${r%%:*} --from-literal=password=$${r#*:} --dry-run=client -o yaml \
+		| kubectl label --local -f - cnpg.io/reload=true -o yaml | kubectl apply -f - >/dev/null; done
+	@$(call APPLY_SECRET,vault-dev,$(NS_INFRA),--from-literal=root-token=$(VAULT_DEV_TOKEN))
+	@$(call APPLY_SECRET,core-kura-env,$(NS_APPS),--from-literal=DATABASE_URL='$(call PG_URL,kura_app,$(KURA_APP_PASSWORD),kumi)' \
+		--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(DEV_ISSUER_CLIENT_SECRET))
+	@$(call APPLY_SECRET,core-kura-env-kagi,$(NS_APPS),--from-literal=DATABASE_URL='$(call PG_URL,kura_app,$(KURA_APP_PASSWORD),kumi)' \
+		--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(KAGI_TENANCY_CLIENT_SECRET))
+	@$(call APPLY_SECRET,core-kura-admin,$(NS_APPS),--from-literal=KURA_PARTITIONS_DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),kumi)' \
+		--from-literal=KURA_PROVISIONER_DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),kumi)')
+	@$(call APPLY_SECRET,core-kura-db-owner,$(NS_APPS),--from-literal=DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),kumi)')
+	@$(call APPLY_SECRET,platform-hashira-env,$(NS_APPS),--from-literal=DATABASE_URL='$(call PG_URL,hashira_app,$(HASHIRA_APP_PASSWORD),hashira)')
+	@$(call APPLY_SECRET,platform-hashira-db-owner,$(NS_APPS),--from-literal=DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),hashira)')
+	@$(call APPLY_SECRET,platform-kagi-env,$(NS_APPS),--from-literal=DATABASE_PASSWORD=$(KAGI_APP_PASSWORD) \
+		--from-literal=DATABASE_MIGRATION_PASSWORD=$(PG_OWNER_PASSWORD) --from-literal=KAGI_VAULT_TOKEN=$(VAULT_DEV_TOKEN))
+	@$(call APPLY_SECRET,edge-torii-env,$(NS_APPS),--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(DEV_ISSUER_CLIENT_SECRET))
+	@$(call APPLY_SECRET,edge-torii-env-kagi,$(NS_APPS),--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(KAGI_EDGE_CLIENT_SECRET))
+	@test -f $(KAGI_BOOTSTRAP) || { echo "missing $(KAGI_BOOTSTRAP); set WORKSPACE or KAGI_BOOTSTRAP"; exit 1; }
+	@KAGI_EDGE_CLIENT_SECRET='$(KAGI_EDGE_CLIENT_SECRET)' python3 -c 'import os, sys, yaml; \
+		d = yaml.safe_load(open(sys.argv[1])); cid = "01990000-0000-7000-8000-000000000001.edge-torii"; \
+		d["clients"] = [c for c in d["clients"] if c["client_id"] != cid] + [{"client_id": cid, \
+			"secret": os.environ["KAGI_EDGE_CLIENT_SECRET"], "name": "Platform edge (Torii)", \
+			"grant_types": ["client_credentials"], "scopes": ["hashira:entitlements:read"]}]; \
+		yaml.safe_dump(d, sys.stdout, sort_keys=False)' $(KAGI_BOOTSTRAP) \
+	| kubectl create secret generic platform-kagi-bootstrap -n $(NS_APPS) --from-file=kagi-bootstrap.yaml=/dev/stdin \
+		--dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 # Self-signed certificate for Envoy, for the node address and localhost. The key stays in .secrets (gitignored).
 edge-cert:
@@ -139,16 +187,15 @@ edge-torii:
 
 # core-kura alone in another namespace, against the dev infra by its in-cluster endpoints (values/core-kura-external.yaml).
 NS_EXTERNAL := kura-byoc
-PG_HOST := kumi-pg-rw.$(NS_INFRA).svc.cluster.local:5432
 kura-external:
 	kubectl create namespace $(NS_EXTERNAL) --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 	$(MAKE) -s pull-secret NS_APPS=$(NS_EXTERNAL) NS_INFRA=$(NS_EXTERNAL)
 	kubectl create secret generic kura-byoc-app -n $(NS_EXTERNAL) --dry-run=client -o yaml \
-		--from-literal=DATABASE_URL=postgres://kura_app:kura_app@$(PG_HOST)/kumi?sslmode=disable | kubectl apply -f - >/dev/null
+		--from-literal=DATABASE_URL='$(call PG_URL,kura_app,$(KURA_APP_PASSWORD),kumi)' | kubectl apply -f - >/dev/null
 	kubectl create secret generic kura-byoc-admin -n $(NS_EXTERNAL) --dry-run=client -o yaml \
-		--from-literal=KURA_PARTITIONS_DATABASE_URL=postgres://kumi:kumi@$(PG_HOST)/kumi?sslmode=disable | kubectl apply -f - >/dev/null
+		--from-literal=KURA_PARTITIONS_DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),kumi)' | kubectl apply -f - >/dev/null
 	kubectl create secret generic kura-byoc-migrate -n $(NS_EXTERNAL) --dry-run=client -o yaml \
-		--from-literal=DATABASE_URL=postgres://kumi:kumi@$(PG_HOST)/kumi?sslmode=disable | kubectl apply -f - >/dev/null
+		--from-literal=DATABASE_URL='$(call PG_URL,kumi,$(PG_OWNER_PASSWORD),kumi)' | kubectl apply -f - >/dev/null
 	helm dependency build $(CHARTS)/core-kura >/dev/null
 	$(HELM) core-kura $(CHARTS)/core-kura -n $(NS_EXTERNAL) -f values/core-kura-external.yaml --set image.tag=$(TAG_CORE_KURA)
 
