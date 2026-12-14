@@ -84,8 +84,7 @@ pull-secret:
 		| kubectl create secret generic ghcr-pull -n $$ns --type=kubernetes.io/dockerconfigjson \
 			--from-file=.dockerconfigjson=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
 
-# Every Secret the dev values name. The Kagi bootstrap is the platform-kagi repo's dev fixture plus the platform
-# client Torii uses under AUTH=kagi, until that client is in the repo's file.
+# Every Secret the dev values name. The Kagi bootstrap is the platform-kagi repo's dev fixture as it is.
 dev-secrets: namespaces
 	@for r in kumi:$(PG_OWNER_PASSWORD) kura_app:$(KURA_APP_PASSWORD) hashira_app:$(HASHIRA_APP_PASSWORD) kagi_app:$(KAGI_APP_PASSWORD); do \
 		kubectl create secret generic kumi-pg-dev-$$(echo $${r%%:*} | tr _ -) -n $(NS_INFRA) --type=kubernetes.io/basic-auth \
@@ -106,13 +105,7 @@ dev-secrets: namespaces
 	@$(call APPLY_SECRET,edge-torii-env,$(NS_APPS),--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(DEV_ISSUER_CLIENT_SECRET))
 	@$(call APPLY_SECRET,edge-torii-env-kagi,$(NS_APPS),--from-literal=TENANCY_HASHIRA_CLIENT_SECRET=$(KAGI_EDGE_CLIENT_SECRET))
 	@test -f $(KAGI_BOOTSTRAP) || { echo "missing $(KAGI_BOOTSTRAP); set WORKSPACE or KAGI_BOOTSTRAP"; exit 1; }
-	@KAGI_EDGE_CLIENT_SECRET='$(KAGI_EDGE_CLIENT_SECRET)' python3 -c 'import os, sys, yaml; \
-		d = yaml.safe_load(open(sys.argv[1])); cid = "01990000-0000-7000-8000-000000000001.edge-torii"; \
-		d["clients"] = [c for c in d["clients"] if c["client_id"] != cid] + [{"client_id": cid, \
-			"secret": os.environ["KAGI_EDGE_CLIENT_SECRET"], "name": "Platform edge (Torii)", \
-			"grant_types": ["client_credentials"], "scopes": ["hashira:entitlements:read"]}]; \
-		yaml.safe_dump(d, sys.stdout, sort_keys=False)' $(KAGI_BOOTSTRAP) \
-	| kubectl create secret generic platform-kagi-bootstrap -n $(NS_APPS) --from-file=kagi-bootstrap.yaml=/dev/stdin \
+	@kubectl create secret generic platform-kagi-bootstrap -n $(NS_APPS) --from-file=kagi-bootstrap.yaml=$(KAGI_BOOTSTRAP) \
 		--dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 # Self-signed certificate for Envoy, for the node address and localhost. The key stays in .secrets (gitignored).

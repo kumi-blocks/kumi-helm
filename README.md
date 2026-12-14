@@ -70,7 +70,7 @@ Este `Makefile` é provisório. O estado desejado de cada ambiente vai para o re
 | `platform-kagi-bootstrap` | `kagi-bootstrap.yaml` (clientes e usuários de dev) | `platform-kagi-auth-api`, montado em `/etc/kagi` |
 | `edge-torii-env`, `edge-torii-env-kagi` | `TENANCY_HASHIRA_CLIENT_SECRET` | `edge-torii` |
 
-O `platform-kagi-bootstrap` vem do `config/kagi-bootstrap.yaml` do repo `platform-kagi` (variável `WORKSPACE`, padrão a pasta acima do `kumi-helm`), mais o cliente da plataforma que o Torii usa com `AUTH=kagi`, enquanto ele não está no arquivo do repo.
+O `platform-kagi-bootstrap` vem do `config/kagi-bootstrap.yaml` do repo `platform-kagi` (variável `WORKSPACE`, padrão a pasta acima do `kumi-helm`). Com `AUTH=kagi`, o Torii usa o cliente `…0001.edge-torii` desse arquivo; atualize o checkout do `platform-kagi` antes do `make dev-secrets`.
 
 ### Releases
 
