@@ -1,0 +1,70 @@
+suite: kumi-postgres
+templates:
+  - templates/cluster.yaml
+release:
+  name: kumi-pg
+set:
+  owner.password: kumi
+  roles:
+    - {name: kura_app, password: kura_app}
+    - {name: hashira_app, existingSecret: hashira-db}
+  databases:
+    - {name: hashira, connect: [hashira_app]}
+tests:
+  - it: bootstraps the owner database and manages the app roles without superuser or BYPASSRLS
+    documentSelector:
+      path: kind
+      value: Cluster
+    asserts:
+      - equal:
+          path: spec.bootstrap.initdb
+          value: {database: kumi, owner: kumi, secret: {name: kumi-pg-kumi}}
+      - contains:
+          path: spec.managed.roles
+          content:
+            name: kura_app
+            ensure: present
+            login: true
+            superuser: false
+            bypassrls: false
+            createdb: false
+            inherit: true
+            passwordSecret: {name: kumi-pg-kura-app}
+  - it: writes a basic-auth secret only for roles without an existing one
+    documentSelector:
+      path: kind
+      value: Secret
+      matchMany: true
+    asserts:
+      - equal:
+          path: type
+          value: kubernetes.io/basic-auth
+  - it: renders the owner and kura_app secrets, the cluster and the database
+    asserts:
+      - hasDocuments:
+          count: 4
+  - it: creates the extra databases owned by the owner
+    documentSelector:
+      path: kind
+      value: Database
+    asserts:
+      - equal:
+          path: spec
+          value:
+            name: hashira
+            owner: kumi
+            ensure: present
+            cluster: {name: kumi-pg}
+            permissions:
+              connect:
+                - {name: hashira_app, type: grant}
+  - it: exposes the primary only when asked
+    set:
+      expose.enabled: true
+    documentSelector:
+      path: kind
+      value: Service
+    asserts:
+      - equal:
+          path: spec.selector
+          value: {cnpg.io/cluster: kumi-pg, cnpg.io/instanceRole: primary}

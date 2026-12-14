@@ -1,0 +1,101 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-labs
+  imagePullSecrets: []
+  environment: ""
+  otel:
+    endpoint: ""
+
+image:
+  repository: platform-hashira
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Hashira always runs single, as the platform tenant (ADR-0010).
+config:
+  TENANCY_MODE: single
+  TENANCY_TENANT_ID: 01990000-0000-7000-8000-000000000001
+  TENANCY_SCHEMA: hashira
+  AUTH_AUDIENCE: hashira
+
+# DATABASE_URL (app role) and anything else sensitive.
+secretEnv: {}
+existingSecret: ""
+
+files: {}
+
+networkPolicy:
+  enabled: true
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+components:
+  tenants-api:
+    runMode: api
+    # Control plane: reachable only from Kumi workloads, never through the edge (ADR-0014).
+    networkPolicy:
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: kumi
+    expose:
+      enabled: false
+      type: LoadBalancer
+      ports:
+        - {name: http, port: 8100, targetPort: http}
+        - {name: admin, port: 8101, targetPort: admin}
+  outbox-worker:
+    runMode: worker
+    config:
+      HASHIRA_WORKERS: relay
+  provisioner-worker:
+    runMode: worker
+    config:
+      HASHIRA_WORKERS: provisioner
+
+migrations:
+  enabled: true
+  args: [migrate, up]
+  config:
+    DATABASE_APP_ROLE: hashira_app
+  secretEnv: {}
+  existingSecret: ""
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+topics:
+  enabled: true
+  brokers: ""
+  partitions: 3
+  replicas: 1
+  configs:
+    cleanup.policy: delete
+    retention.ms: "604800000"
+  names:
+    - hashira.tenant.v1
+    - hashira.provisioning.v1
+    - hashira.provisioning.replies.v1
+    - hashira.provisioning.replies.v1.dlq
+  image:
+    registry: docker.io
+    repository: redpandadata/redpanda
+    tag: v26.3.2
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 128Mi}

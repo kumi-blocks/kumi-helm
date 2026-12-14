@@ -1,0 +1,115 @@
+{{- $cluster := include "kumi-postgres.cluster" . -}}
+{{- include "kumi-postgres.roleSecret" (dict "root" . "role" .Values.owner) }}
+{{- range .Values.roles }}
+{{- include "kumi-postgres.roleSecret" (dict "root" $ "role" .) }}
+{{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $cluster }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.instances }}
+  {{- with .Values.imageName }}
+  imageName: {{ . }}
+  {{- end }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- range . }}
+    - name: {{ . }}
+    {{- end }}
+  {{- end }}
+  storage:
+    size: {{ .Values.storage.size }}
+    {{- with .Values.storage.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  {{- with .Values.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  postgresql:
+    parameters:
+      {{- range $k, $v := .Values.parameters }}
+      {{ $k }}: {{ $v | toString | quote }}
+      {{- end }}
+  bootstrap:
+    initdb:
+      database: {{ .Values.owner.database }}
+      owner: {{ .Values.owner.name }}
+      secret:
+        name: {{ include "kumi-postgres.roleSecretName" (dict "root" . "role" .Values.owner) }}
+  managed:
+    roles:
+      - name: {{ .Values.owner.name }}
+        ensure: present
+        login: true
+        superuser: {{ .Values.owner.superuser }}
+        passwordSecret:
+          name: {{ include "kumi-postgres.roleSecretName" (dict "root" . "role" .Values.owner) }}
+      {{- range .Values.roles }}
+      - name: {{ .name }}
+        ensure: present
+        login: true
+        superuser: {{ .superuser | default false }}
+        bypassrls: {{ .bypassrls | default false }}
+        createdb: {{ .createdb | default false }}
+        inherit: true
+        passwordSecret:
+          name: {{ include "kumi-postgres.roleSecretName" (dict "root" $ "role" .) }}
+      {{- end }}
+{{- range .Values.databases }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ printf "%s-%s" $cluster (.name | replace "_" "-") }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" $ | nindent 4 }}
+spec:
+  name: {{ .name }}
+  owner: {{ .owner | default $.Values.owner.name }}
+  ensure: present
+  cluster:
+    name: {{ $cluster }}
+  {{- with .connect }}
+  permissions:
+    connect:
+      {{- range . }}
+      - name: {{ . }}
+        type: grant
+      {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Values.expose.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $cluster }}-external
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+  {{- with .Values.expose.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.expose.type }}
+  {{- with .Values.expose.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    cnpg.io/cluster: {{ $cluster }}
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: {{ .Values.expose.port }}
+      targetPort: 5432
+      protocol: TCP
+{{- end }}

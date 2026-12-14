@@ -1,0 +1,71 @@
+suite: edge-torii
+templates:
+  - templates/deployments.yaml
+  - templates/services.yaml
+  - templates/configmaps.yaml
+set:
+  secretEnv.TENANCY_HASHIRA_CLIENT_SECRET: s3cret
+  files:
+    torii-tenants.yaml: "tenants: []"
+tests:
+  - it: names Envoy edge-envoy and mounts the TLS secret
+    template: templates/deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: edge-envoy
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/kumi-labs/edge-envoy:0.1.0
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tls
+            secret: {secretName: edge-envoy-tls}
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 101
+  - it: keeps the block's secrets and files away from Envoy
+    template: templates/deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: edge-envoy
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef: {name: edge-envoy}
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: files, mountPath: /config, readOnly: true}
+  - it: mounts the static tenants file in the Torii services
+    template: templates/deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: edge-torii-authz-api
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: files, mountPath: /config, readOnly: true}
+  - it: caps CPU on every edge component (KUM-39)
+    template: templates/deployments.yaml
+    asserts:
+      - exists:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+  - it: publishes Envoy on 8443 and the gRPC services inside the cluster
+    template: templates/services.yaml
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: spec.ports[0].port
+          value: 8443
+        documentSelector:
+          path: metadata.name
+          value: edge-envoy-external
+      - equal:
+          path: spec.ports[0].port
+          value: 9001
+        documentSelector:
+          path: metadata.name
+          value: edge-torii-authz-api

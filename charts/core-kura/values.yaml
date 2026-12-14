@@ -1,0 +1,138 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-labs
+  imagePullSecrets: []
+  environment: ""
+  otel:
+    endpoint: ""
+
+image:
+  repository: core-kura
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Environment shared by every component, rendered into each component's ConfigMap.
+config:
+  TENANCY_SOURCE: hashira
+  TENANCY_MODE: shared
+  AUTH_AUDIENCE: kura
+
+# Sensitive environment shared by every component (DATABASE_URL, TENANCY_HASHIRA_CLIENT_SECRET).
+secretEnv: {}
+# Existing Secret whose keys are env vars, loaded by every component.
+existingSecret: ""
+
+files: {}
+
+networkPolicy:
+  enabled: true
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+components:
+  ledger-api:
+    runMode: api
+    config:
+      KURA_API_SURFACES: write
+    networkPolicy:
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: edge-torii
+              app.kubernetes.io/component: envoy
+    # Direct access outside the edge. ADR-0014: off everywhere except the dev environment.
+    expose:
+      enabled: false
+      type: LoadBalancer
+      ports:
+        - {name: http, port: 8120, targetPort: http}
+  query-api:
+    runMode: api
+    config:
+      KURA_API_SURFACES: query
+    networkPolicy:
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: edge-torii
+              app.kubernetes.io/component: envoy
+    expose:
+      enabled: false
+      type: LoadBalancer
+      ports:
+        - {name: http, port: 8121, targetPort: http}
+  outbox-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: relay
+  projector-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: projector
+  # Needs KURA_PARTITIONS_DATABASE_URL (a role that creates tables in the tenant schemas) in secretEnv or existingSecret.
+  partitions-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: partitions
+  # Needs KURA_PROVISIONER_DATABASE_URL (a role that creates tenant schemas) in secretEnv or existingSecret.
+  provisioner-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: provisioner
+      DATABASE_APP_ROLE: kura_app
+
+# `core-kura migrate up` as a pre-install/pre-upgrade hook (ADR-0008). DATABASE_URL here is the migration owner.
+migrations:
+  enabled: true
+  args: [migrate, up]
+  config:
+    DATABASE_APP_ROLE: kura_app
+  secretEnv: {}
+  existingSecret: ""
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+topics:
+  enabled: true
+  brokers: ""
+  partitions: 3
+  replicas: 1
+  configs:
+    cleanup.policy: delete
+    retention.ms: "604800000"
+  names:
+    - kura.ledger.v1
+    - kura.asset.v1
+    - kura.account.v1
+    - kura.balance_key.v1
+    - kura.transaction.v1
+    - kura.hold.v1
+    - kura.holder.v1
+    - kura.fee_package.v1
+    - kura.balance_key.v1.dlq
+    - kura.transaction.v1.dlq
+    - kura.hold.v1.dlq
+  image:
+    registry: docker.io
+    repository: redpandadata/redpanda
+    tag: v26.3.2
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 128Mi}

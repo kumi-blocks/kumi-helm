@@ -1,0 +1,13 @@
+apiVersion: v2
+name: kumi-postgres
+description: "Postgres for Kumi on CloudNativePG: the cluster, the owner and app roles, the databases and an optional external Service. Needs the CloudNativePG operator."
+type: application
+version: 0.1.0
+appVersion: "18"
+home: https://github.com/kumi-labs/kumi-helm
+sources:
+  - https://github.com/kumi-labs/kumi-helm
+  - https://github.com/cloudnative-pg/cloudnative-pg
+maintainers:
+  - name: kumi-labs
+    url: https://github.com/kumi-labs

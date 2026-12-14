@@ -1,0 +1,44 @@
+suite: platform-kagi
+templates:
+  - templates/deployments.yaml
+  - templates/configmaps.yaml
+  - templates/migrations-job.yaml
+tests:
+  - it: renders auth-api and worker
+    template: templates/deployments.yaml
+    asserts:
+      - hasDocuments:
+          count: 2
+      - containsDocument:
+          kind: Deployment
+          apiVersion: apps/v1
+          name: platform-kagi-worker
+        documentIndex: 1
+  - it: mounts the bootstrap file only on the component that has it
+    template: templates/deployments.yaml
+    set:
+      components.auth-api.files:
+        kagi-bootstrap.yaml: "clients: []"
+    documentSelector:
+      path: metadata.name
+      value: platform-kagi-auth-api
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: files
+            configMap: {name: platform-kagi-auth-api-files}
+  - it: gives the JVM a longer startup window
+    template: templates/deployments.yaml
+    documentSelector:
+      path: metadata.name
+      value: platform-kagi-auth-api
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 60
+  - it: has no migration job while Kagi migrates on start
+    template: templates/migrations-job.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

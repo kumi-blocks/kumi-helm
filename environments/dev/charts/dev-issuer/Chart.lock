@@ -1,0 +1,6 @@
+dependencies:
+- name: kumi-common
+  repository: file://../../../../charts/kumi-common
+  version: 0.1.0
+digest: sha256:a23c48e52caf1339dde640818d4850bdd6faa901876e113db3d3a808c2475cb8
+generated: "2026-12-14T14:15:26.875853-03:00"

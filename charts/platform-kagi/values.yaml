@@ -1,0 +1,92 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-labs
+  imagePullSecrets: []
+  environment: ""
+  otel:
+    endpoint: ""
+
+image:
+  repository: platform-kagi
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+config:
+  TENANCY_MODE: shared
+  AUTH_JWKS_URL: http://localhost:8080/oauth2/jwks
+  AUTH_AUDIENCE: kagi
+  KAGI_SCOPE_AUDIENCES: ledger=kura,hashira=hashira,kagi=kagi
+  DATABASE_APP_ROLE: kagi_app
+  OTEL_SERVICE_NAME: platform-kagi
+
+# DATABASE_PASSWORD, DATABASE_MIGRATION_PASSWORD, KAGI_VAULT_TOKEN and anything else sensitive.
+secretEnv: {}
+existingSecret: ""
+
+files: {}
+
+networkPolicy:
+  enabled: true
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {cpu: 1500m, memory: 768Mi}
+  probes:
+    startup:
+      httpGet: {path: /healthz, port: admin}
+      periodSeconds: 5
+      failureThreshold: 60
+
+components:
+  # Kagi still runs Flyway when it starts (MIGRATE_ON_START): it has no separate migrate command yet.
+  auth-api:
+    runMode: api
+    config:
+      MIGRATE_ON_START: "true"
+    networkPolicy:
+      from:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: kumi
+    expose:
+      enabled: false
+      type: LoadBalancer
+      ports:
+        - {name: http, port: 8110, targetPort: http}
+        - {name: admin, port: 8111, targetPort: admin}
+  worker:
+    runMode: worker
+
+migrations:
+  enabled: false
+
+topics:
+  enabled: true
+  brokers: ""
+  partitions: 3
+  replicas: 1
+  configs:
+    cleanup.policy: delete
+    retention.ms: "604800000"
+  names:
+    - kagi.key.v1
+  image:
+    registry: docker.io
+    repository: redpandadata/redpanda
+    tag: v26.3.2
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 200m, memory: 128Mi}

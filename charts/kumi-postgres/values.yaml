@@ -1,0 +1,46 @@
+# Cluster name; empty means the release name.
+clusterName: ""
+
+instances: 1
+# Postgres image; empty means the operator's default.
+imageName: ""
+imagePullSecrets: []
+
+storage:
+  size: 5Gi
+  storageClass: ""
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "1", memory: 512Mi}
+
+parameters:
+  max_connections: "200"
+
+# Owner of the bootstrap database, also used by the migration jobs and the admin workers.
+owner:
+  name: kumi
+  database: kumi
+  superuser: true
+  password: ""
+  existingSecret: ""
+
+# Login roles; the apps connect with these (NOSUPERUSER, NOBYPASSRLS unless set).
+roles: []
+#  - name: kura_app
+#    password: ""
+#    existingSecret: ""
+
+# Databases, owned by `owner.name` unless set. CloudNativePG revokes CONNECT from PUBLIC, so list the
+# roles that connect to each one. The bootstrap database can be listed too, to grant CONNECT on it.
+databases: []
+#  - name: hashira
+#    connect: [hashira_app]
+
+# A second Service on the primary, for clients outside the cluster.
+expose:
+  enabled: false
+  type: LoadBalancer
+  port: 5432
+  annotations: {}
+  loadBalancerSourceRanges: []

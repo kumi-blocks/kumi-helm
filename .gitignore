@@ -1,0 +1,5 @@
+environments/dev/.secrets/
+charts/*/charts/
+environments/dev/charts/*/charts/
+*.tgz
+.dist/

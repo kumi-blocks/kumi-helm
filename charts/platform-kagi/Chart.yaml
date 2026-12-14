@@ -1,0 +1,16 @@
+apiVersion: v2
+name: platform-kagi
+description: "Kagi authorization server (platform block): OAuth/OIDC API and the key rotation worker."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-labs/kumi-helm
+sources:
+  - https://github.com/kumi-labs/platform-kagi
+maintainers:
+  - name: kumi-labs
+    url: https://github.com/kumi-labs
+dependencies:
+  - name: kumi-common
+    version: 0.1.0
+    repository: file://../kumi-common

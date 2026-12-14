@@ -1,0 +1,24 @@
+suite: core-kura services
+templates:
+  - templates/services.yaml
+tests:
+  - it: gives only the APIs a Service, and no direct access by default (ADR-0014)
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.type
+          value: ClusterIP
+  - it: adds a LoadBalancer on a fixed port when direct access is on
+    set:
+      components.ledger-api.expose.enabled: true
+    documentSelector:
+      path: metadata.name
+      value: core-kura-ledger-api-external
+    asserts:
+      - equal:
+          path: spec.type
+          value: LoadBalancer
+      - equal:
+          path: spec.ports[0].port
+          value: 8120
