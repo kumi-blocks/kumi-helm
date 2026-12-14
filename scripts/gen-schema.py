@@ -13,7 +13,6 @@ CHARTS = [
     "charts/platform-hashira",
     "charts/platform-kagi",
     "charts/edge-torii",
-    "environments/dev/charts/dev-issuer",
 ]
 
 STR = {"type": "string"}
