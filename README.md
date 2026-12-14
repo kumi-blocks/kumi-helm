@@ -134,7 +134,7 @@ O script roda o `make dev-sync` do workspace, constrói com o `Dockerfile` de ca
 
 ### Pull secret
 
-Os pacotes do GHCR são privados. O `make pull-secret` (chamado por `infra` e `apps`) cria o Secret `ghcr-pull` (`kubernetes.io/dockerconfigjson`) em `kumi-infra` e `kumi`, com `GHCR_USER`/`GHCR_TOKEN` ou, sem eles, o usuário e o token do `gh`. O token vai por stdin para o `kubectl`; o Secret nunca vai para o git. Todos os charts recebem `imagePullSecrets: [ghcr-pull]` por `values/common.yaml`, e o CloudNativePG também (a imagem do Postgres vem do ghcr.io). O token do `gh` expira com a sessão; quando os pulls falharem, rode `make pull-secret` de novo.
+Os pacotes do GHCR são privados. O k3s do ambiente de dev puxa do ghcr.io com a autenticação do nó (`/etc/rancher/k3s/registries.yaml`, token só leitura), então nenhum chart precisa de `imagePullSecrets`. Num cluster sem essa configuração, crie um Secret `kubernetes.io/dockerconfigjson` e passe `global.imagePullSecrets`.
 
 ### Configuração dos serviços
 

@@ -48,17 +48,17 @@ APPLY_SECRET = kubectl create secret generic $(1) -n $(2) --dry-run=client -o ya
 HELM := helm upgrade --install --wait --timeout $(TIMEOUT)
 KAGI_OVERLAY = $(if $(filter kagi,$(AUTH)),-f values/auth-kagi/$(1).yaml)
 
-.PHONY: up infra observability apps repos namespaces pull-secret dev-secrets edge-cert \
+.PHONY: up infra observability apps repos namespaces dev-secrets edge-cert \
 	cnpg postgres redpanda valkey vault otel-collector prometheus tempo loki grafana \
 	dev-issuer platform-hashira platform-kagi core-kura edge-torii kura-external status ports down
 
 up: infra observability apps
 
-infra: repos namespaces pull-secret dev-secrets cnpg postgres redpanda valkey vault
+infra: repos namespaces dev-secrets cnpg postgres redpanda valkey vault
 
 observability: repos namespaces prometheus tempo loki otel-collector grafana
 
-apps: namespaces pull-secret dev-secrets edge-cert dev-issuer platform-hashira platform-kagi core-kura edge-torii
+apps: namespaces dev-secrets edge-cert dev-issuer platform-hashira platform-kagi core-kura edge-torii
 
 repos:
 	@helm repo add cnpg https://cloudnative-pg.github.io/charts --force-update >/dev/null
@@ -73,16 +73,6 @@ repos:
 namespaces:
 	@for ns in $(NS_OPERATORS) $(NS_INFRA) $(NS_OBS) $(NS_APPS); do \
 		kubectl create namespace $$ns --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
-
-# The pull secret for ghcr.io/kumi-labs, from GHCR_TOKEN or the gh CLI token. Never written to disk.
-pull-secret:
-	@GHCR_USER=$${GHCR_USER:-$$(gh api user -q .login)}; \
-	GHCR_TOKEN=$${GHCR_TOKEN:-$$(gh auth token)}; \
-	auth=$$(printf '%s:%s' "$$GHCR_USER" "$$GHCR_TOKEN" | base64 | tr -d '\n'); \
-	for ns in $(NS_INFRA) $(NS_APPS); do \
-		printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' "$$auth" \
-		| kubectl create secret generic ghcr-pull -n $$ns --type=kubernetes.io/dockerconfigjson \
-			--from-file=.dockerconfigjson=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
 
 # Every Secret the dev values name. The Kagi bootstrap is the platform-kagi repo's dev fixture as it is.
 dev-secrets: namespaces
@@ -182,7 +172,6 @@ edge-torii:
 NS_EXTERNAL := kura-byoc
 kura-external:
 	kubectl create namespace $(NS_EXTERNAL) --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-	$(MAKE) -s pull-secret NS_APPS=$(NS_EXTERNAL) NS_INFRA=$(NS_EXTERNAL)
 	kubectl create secret generic kura-byoc-app -n $(NS_EXTERNAL) --dry-run=client -o yaml \
 		--from-literal=DATABASE_URL='$(call PG_URL,kura_app,$(KURA_APP_PASSWORD),kumi)' | kubectl apply -f - >/dev/null
 	kubectl create secret generic kura-byoc-admin -n $(NS_EXTERNAL) --dry-run=client -o yaml \
