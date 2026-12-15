@@ -5,12 +5,12 @@ tests:
   - it: renders one deployment per component, named block-component
     asserts:
       - hasDocuments:
-          count: 7
+          count: 9
       - containsDocument:
           kind: Deployment
           apiVersion: apps/v1
           name: core-kura-ledger-api
-        documentIndex: 1
+        documentIndex: 2
   - it: runs non-root with a read-only root filesystem and drops every capability
     documentSelector:
       path: metadata.name
@@ -64,6 +64,15 @@ tests:
           value:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {cpu: 200m, memory: 128Mi}
+  - it: runs the scheduler and closing workers with the shared environment only
+    documentSelector:
+      path: metadata.name
+      value: core-kura-closing-worker
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef: {name: core-kura-closing-worker}
   - it: probes the admin port and exposes only admin on workers
     documentSelector:
       path: metadata.name
@@ -102,7 +111,7 @@ tests:
       components.provisioner-worker.enabled: false
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
   - it: uses the global registry and the image tag
     set:
       image.tag: dev-abc1234
