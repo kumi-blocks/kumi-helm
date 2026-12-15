@@ -19,6 +19,7 @@ Hook: `platform-nagare-migrate` roda `migrate up` com `DATABASE_APP_ROLE=nagare_
 | `components.provisioner-worker.secretEnv` | `NAGARE_PROVISIONER_DATABASE_URL` (dono) |
 | `config` | `KAFKA_BROKERS`, `NAGARE_VAULT_ADDRESS`, `AUTH_JWKS_URL`, `AUTH_ISSUER`, `TENANCY_HASHIRA_URL`, `TENANCY_HASHIRA_TOKEN_URL`, `TENANCY_HASHIRA_CLIENT_ID` |
 | `components.delivery-worker.config` | `NAGARE_EGRESS_DENY_CIDRS` com as faixas de pods e services do cluster |
+| `egress.internet.enabled` | `false` para entregar só aos receptores de `egress.to`, sem a regra da internet (o ambiente dev) |
 | `egress.to` | regras de saída para Postgres, Redpanda, Vault, Hashira, o emissor de token e o coletor OTel |
 
 O token do Vault precisa da política com `encrypt` e `decrypt` na chave `transit/keys/nagare-webhook-secrets`, criada com `derived=true`.

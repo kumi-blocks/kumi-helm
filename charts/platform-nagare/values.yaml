@@ -46,6 +46,10 @@ egress:
     namespaceSelector:
       matchLabels:
         kubernetes.io/metadata.name: kube-system
+  # The rule to the internet outside deniedCIDRs. An environment that only delivers to receivers listed in `to`
+  # turns it off.
+  internet:
+    enabled: true
   deniedCIDRs:
     - 0.0.0.0/8
     - 10.0.0.0/8

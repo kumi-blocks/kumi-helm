@@ -730,6 +730,15 @@
         "dns": {
           "type": "object"
         },
+        "internet": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
         "deniedCIDRs": {
           "type": "array",
           "items": {

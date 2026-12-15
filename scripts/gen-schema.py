@@ -234,6 +234,7 @@ EXTRA_PROPERTIES = {
                 "enabled": BOOL,
                 "components": STR_LIST,
                 "dns": OBJ,
+                "internet": {"type": "object", "additionalProperties": False, "properties": {"enabled": BOOL}},
                 "deniedCIDRs": STR_LIST,
                 "to": {"type": "array", "items": OBJ},
             },

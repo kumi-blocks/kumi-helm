@@ -20,6 +20,7 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
+    {{- if $.Values.egress.internet.enabled }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
@@ -28,6 +29,7 @@ spec:
       ports:
         - {protocol: TCP, port: 443}
         - {protocol: TCP, port: 1024, endPort: 65535}
+    {{- end }}
     {{- with $.Values.egress.to }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

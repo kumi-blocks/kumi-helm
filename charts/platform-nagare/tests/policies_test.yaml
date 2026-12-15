@@ -52,6 +52,22 @@ tests:
       - equal:
           path: spec.egress[2].to[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
           value: kumi-infra
+  - it: leaves only DNS and the listed receivers when the internet rule is off
+    template: templates/egress-networkpolicies.yaml
+    set:
+      egress.internet.enabled: false
+      egress.to:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: webhook-sink
+    asserts:
+      - lengthEqual:
+          path: spec.egress
+          count: 2
+      - equal:
+          path: spec.egress[1].to[0].podSelector.matchLabels["app.kubernetes.io/name"]
+          value: webhook-sink
   - it: renders no egress policy when disabled
     template: templates/egress-networkpolicies.yaml
     set:
