@@ -1,0 +1,26 @@
+suite: platform-nagare migration job
+templates:
+  - templates/migrations-job.yaml
+set:
+  secretEnv.DATABASE_URL: postgres://nagare_app@db/nagare
+  migrations.secretEnv.DATABASE_URL: postgres://kumi@db/nagare
+tests:
+  - it: runs migrate up as a pre-install and pre-upgrade hook (ADR-0008)
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: pre-install,pre-upgrade
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: [migrate, up]
+  - it: grants the app role nagare_app
+    documentSelector:
+      path: kind
+      value: ConfigMap
+    asserts:
+      - equal:
+          path: data.DATABASE_APP_ROLE
+          value: nagare_app

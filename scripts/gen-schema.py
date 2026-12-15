@@ -13,6 +13,7 @@ CHARTS = [
     "charts/platform-hashira",
     "charts/platform-kagi",
     "charts/edge-torii",
+    "charts/platform-nagare",
 ]
 
 STR = {"type": "string"}
@@ -223,11 +224,36 @@ SCHEMA = {
 }
 
 
+# Keys only some charts have, added to the shared schema for those charts.
+EXTRA_PROPERTIES = {
+    "charts/platform-nagare": {
+        "egress": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "enabled": BOOL,
+                "components": STR_LIST,
+                "dns": OBJ,
+                "deniedCIDRs": STR_LIST,
+                "to": {"type": "array", "items": OBJ},
+            },
+        },
+    },
+}
+
+
+def build_schema(chart: str) -> dict:
+    extra = EXTRA_PROPERTIES.get(chart)
+    if not extra:
+        return SCHEMA
+    return dict(SCHEMA, properties=dict(SCHEMA["properties"], **extra))
+
+
 def main() -> int:
     check = "--check" in sys.argv
-    text = json.dumps(SCHEMA, indent=2) + "\n"
     stale = []
     for chart in CHARTS:
+        text = json.dumps(build_schema(chart), indent=2) + "\n"
         path = ROOT / chart / "values.schema.json"
         if check:
             if not path.exists() or path.read_text() != text:
