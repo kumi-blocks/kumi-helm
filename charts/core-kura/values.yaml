@@ -85,6 +85,30 @@ components:
     runMode: worker
     config:
       KURA_WORKERS: projector
+  # Cancels pending holds past their deadline (ADR-0018). Uses the shared DATABASE_URL; no Kafka.
+  holds-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: holds
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+  # Posts the scheduled transactions when they are due (ADR-0026). Uses the shared DATABASE_URL; no Kafka.
+  scheduler-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: scheduler
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+  # Closes each ledger's day and checks it (ADR-0026). Uses the shared DATABASE_URL; no Kafka.
+  closing-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: closing
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 500m, memory: 256Mi}
   # Needs KURA_PARTITIONS_DATABASE_URL (a role that creates tables in the tenant schemas) in secretEnv or existingSecret.
   partitions-worker:
     runMode: worker
@@ -126,9 +150,20 @@ topics:
     - kura.hold.v1
     - kura.holder.v1
     - kura.fee_package.v1
+    - kura.route.v1
+    - kura.scheduled_transaction.v1
+    - kura.daily_close.v1
+    - kura.ledger.v1.dlq
+    - kura.asset.v1.dlq
+    - kura.account.v1.dlq
     - kura.balance_key.v1.dlq
     - kura.transaction.v1.dlq
     - kura.hold.v1.dlq
+    - kura.holder.v1.dlq
+    - kura.fee_package.v1.dlq
+    - kura.route.v1.dlq
+    - kura.scheduled_transaction.v1.dlq
+    - kura.daily_close.v1.dlq
   image:
     registry: docker.io
     repository: redpandadata/redpanda

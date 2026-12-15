@@ -1,9 +1,8 @@
 CHARTS := $(wildcard charts/*)
 TESTED := $(patsubst %/tests,%,$(wildcard charts/*/tests))
 DIST := .dist
-REGISTRY ?= oci://ghcr.io/kumi-labs/charts
 
-.PHONY: deps schema lint ct test check package login push
+.PHONY: deps schema lint ct test check package
 
 deps:
 	@for c in $(CHARTS); do if grep -q '^dependencies:' $$c/Chart.yaml; then helm dependency build $$c >/dev/null || exit 1; fi; done
@@ -27,9 +26,3 @@ package: deps
 	@mkdir -p $(DIST)
 	@for c in $(CHARTS); do helm package $$c -d $(DIST) >/dev/null || exit 1; done
 	@ls $(DIST)
-
-login:
-	@gh auth token | helm registry login ghcr.io -u $$(gh api user -q .login) --password-stdin
-
-push: check package login
-	@for p in $(DIST)/*.tgz; do helm push $$p $(REGISTRY) || exit 1; done

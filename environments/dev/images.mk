@@ -1,6 +1,0 @@
-TAG_CORE_KURA := dev-4d9abd1
-TAG_DEV_ISSUER := dev-4dececd
-TAG_EDGE_ENVOY := dev-2ef74ec
-TAG_EDGE_TORII := dev-2ef74ec
-TAG_PLATFORM_HASHIRA := dev-1df01ec
-TAG_PLATFORM_KAGI := dev-0749a34

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: platform-nagare
+description: "Nagare streaming hub: webhook subscriptions API, delivery worker (ingest, dispatch, cleanup) and provisioner."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-labs/kumi-helm
+sources:
+  - https://github.com/kumi-labs/platform-nagare
+maintainers:
+  - name: kumi-labs
+    url: https://github.com/kumi-labs
+dependencies:
+  - name: kumi-common
+    version: 0.1.0
+    repository: file://../kumi-common

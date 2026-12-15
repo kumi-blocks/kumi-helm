@@ -23,7 +23,7 @@ config:
   TENANCY_MODE: shared
   AUTH_JWKS_URL: http://localhost:8080/oauth2/jwks
   AUTH_AUDIENCE: kagi
-  KAGI_SCOPE_AUDIENCES: ledger=kura,hashira=hashira,kagi=kagi
+  KAGI_SCOPE_AUDIENCES: ledger=kura,webhooks=nagare,hashira=hashira,kagi=kagi
   DATABASE_APP_ROLE: kagi_app
   OTEL_SERVICE_NAME: platform-kagi
 

@@ -3,8 +3,11 @@ name: ci
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**.md', 'docs/**']
   push:
-    branches: [develop, main]
+    branches: [develop]
+    paths-ignore: ['**.md', 'docs/**']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,24 +18,65 @@ permissions:
 
 jobs:
   helm:
+    if: ${{ !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
     uses: kumi-labs/kumi-tools/.github/workflows/helm-ci.yml@develop
+    with:
+      pre-check: python3 scripts/gen-schema.py --check
     secrets: inherit
 
-  schema:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: values.schema.json is generated
-        run: python3 scripts/gen-schema.py --check
-
   ci-ok:
-    if: always()
-    needs: [helm, schema]
+    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
+    needs: [helm]
     runs-on: ubuntu-latest
     steps:
       - name: All CI jobs passed
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
+
+  publish:
+    if: ${{ !failure() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    needs: [helm, ci-ok]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-charts
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      KUMI_CI_APP_ID: ${{ secrets.KUMI_CI_APP_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.KUMI_CI_APP_ID }}
+          private-key: ${{ secrets.KUMI_CI_APP_PRIVATE_KEY }}
+          owner: kumi-labs
+          repositories: kumi-tools
+          permission-contents: read
+      - name: Release scripts from kumi-tools@main
+        uses: actions/checkout@v7
+        with:
+          repository: kumi-labs/kumi-tools
+          ref: main
+          token: ${{ steps.app-token.outputs.token }}
+          path: .kumi-release-tools
+          sparse-checkout: scripts/release
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.3
+      - name: Publish the changed charts as <version>-dev.<sha7>
+        env:
+          TOKEN: ${{ github.token }}
+          MODE: dev
+          BASE: ${{ github.event.before }}
+          REGISTRY: oci://ghcr.io/kumi-labs/charts
+        run: |
+          helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin <<<"$TOKEN"
+          .kumi-release-tools/scripts/release/charts.sh | tee -a "$GITHUB_STEP_SUMMARY"
