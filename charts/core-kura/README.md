@@ -8,6 +8,7 @@ O ledger Kura (bloco `core`). As chaves comuns estão no [kumi-common](../kumi-c
 | `core-kura-query-api` | api | leituras da projeção (`KURA_API_SURFACES=read`) |
 | `core-kura-outbox-worker` | worker | relay do outbox para o Kafka |
 | `core-kura-projector-worker` | worker | projeção de leitura |
+| `core-kura-holds-worker` | worker | cancela holds vencidos e devolve o saldo (ADR-0018) |
 | `core-kura-partitions-worker` | worker | partições mensais (precisa do dono do banco) |
 | `core-kura-provisioner-worker` | worker | provisiona tenants pedidos pelo Hashira (ADR-0012) |
 

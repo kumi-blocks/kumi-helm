@@ -85,6 +85,14 @@ components:
     runMode: worker
     config:
       KURA_WORKERS: projector
+  # Cancels pending holds past their deadline (ADR-0018). Uses the shared DATABASE_URL; no Kafka.
+  holds-worker:
+    runMode: worker
+    config:
+      KURA_WORKERS: holds
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 200m, memory: 128Mi}
   # Needs KURA_PARTITIONS_DATABASE_URL (a role that creates tables in the tenant schemas) in secretEnv or existingSecret.
   partitions-worker:
     runMode: worker

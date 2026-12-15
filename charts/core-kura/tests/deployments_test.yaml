@@ -5,12 +5,12 @@ tests:
   - it: renders one deployment per component, named block-component
     asserts:
       - hasDocuments:
-          count: 6
+          count: 7
       - containsDocument:
           kind: Deployment
           apiVersion: apps/v1
           name: core-kura-ledger-api
-        documentIndex: 0
+        documentIndex: 1
   - it: runs non-root with a read-only root filesystem and drops every capability
     documentSelector:
       path: metadata.name
@@ -50,6 +50,20 @@ tests:
           path: spec.template.spec.containers[0].envFrom
           value:
             - configMapRef: {name: core-kura-outbox-worker}
+  - it: runs the holds worker with the shared environment only
+    documentSelector:
+      path: metadata.name
+      value: core-kura-holds-worker
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef: {name: core-kura-holds-worker}
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
   - it: probes the admin port and exposes only admin on workers
     documentSelector:
       path: metadata.name
@@ -88,7 +102,7 @@ tests:
       components.provisioner-worker.enabled: false
     asserts:
       - hasDocuments:
-          count: 5
+          count: 6
   - it: uses the global registry and the image tag
     set:
       image.tag: dev-abc1234
