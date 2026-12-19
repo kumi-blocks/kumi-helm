@@ -1,0 +1,25 @@
+# Commands
+
+- `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart, with its `ci/ci-values.yaml` when it has one.
+- `make deps`: rebuilds `charts/<chart>/charts/` from `kumi-common`. Run it after any change to `charts/kumi-common`, or lint and render use the old copy.
+- One chart: `helm template demo charts/<chart> -f charts/<chart>/ci/ci-values.yaml`.
+
+# Conventions
+
+- A service chart holds one template, `templates/kumi.yaml` with `{{ include "kumi.all" . }}`. New Kubernetes objects for services go in `charts/kumi-common/templates`, never in a service chart.
+- Each service chart depends on `kumi-common` by `file://../kumi-common`. When you bump the `kumi-common` version, update the dependency in every service `Chart.yaml` and refresh its `Chart.lock` with `helm dependency update`.
+- The service charts and `kumi-gateway`, `kumi-objectstore`, `kumi-provision` and `kumi-secrets` have a `ci/ci-values.yaml`. `kumi-lgtm` and `kumi-postgres` have none, so `make check` checks them on their defaults. A new chart should get one.
+- Values name Secrets, never hold secret values. The environment fills them: `kumi-secrets` in dev, the customer's cloud in BYOC (ADR 35).
+- `kumi-secrets` generates a Secret only when it is missing and never rewrites a generated one. `kumi-provision` runs idempotent SQL and topic creation. Keep both safe to rerun on every sync.
+- Docs and READMEs are in Portuguese.
+
+# Gotchas
+
+- Argo CD reads these charts from git at the `helmRevision` of the environment (`develop` in dev). A change reaches dev only after it merges. The local k3d environment in `kumi-gitops` reads a snapshot of the working tree instead.
+- Argo CD renders with `helm template`, so `lookup` returns nothing. Do not use it to keep state between syncs.
+- `charts/*/charts/` and `*.tgz` are gitignored. The `Chart.lock` files are committed.
+
+# Boundaries
+
+- Environment values (domain, image tags, sizes, the dev license) live in `kumi-gitops`, not here.
+- Charts serve dev and BYOC alike. Do not add a chart that only one customer needs.
