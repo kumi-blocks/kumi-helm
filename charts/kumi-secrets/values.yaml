@@ -1,0 +1,24 @@
+images:
+  openssl: {repository: alpine/openssl, tag: 3.5.10}
+  kubectl: {repository: alpine/k8s, tag: 1.33.7}
+
+# Secrets created in the cluster when missing. Each key is one of:
+#   {generate: password}  48 hex characters
+#   {generate: ec-p256}   EC P-256 private key, PKCS#8 PEM (a kumi-keys signing ring, version v1)
+#   {generate: aes256}    32 random bytes, base64 (a kumi-keys cipher key, version v1)
+#   {value: <text>}       a fixed value, such as a user name
+# A Secret or key that already exists is left as it is, so a sync never rotates anything.
+generated: {}
+#  kura-db:
+#    type: Opaque
+#    keys:
+#      kura_owner: {generate: password}
+
+# Secrets rendered from values, for content that is not secret by nature, such as the license package (ADR 22).
+static: {}
+#  kumi-license:
+#    license.jwt: <JWS>
+
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {cpu: 200m, memory: 64Mi}

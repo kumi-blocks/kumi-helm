@@ -1,0 +1,16 @@
+apiVersion: v2
+name: platform-kiroku
+description: "Kiroku, the Kumi audit trail: ingest, access, relay, checkpoint, archive, export and retention workers."
+type: application
+version: 0.2.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/kiroku
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks
+dependencies:
+  - name: kumi-common
+    version: 0.2.0
+    repository: file://../kumi-common

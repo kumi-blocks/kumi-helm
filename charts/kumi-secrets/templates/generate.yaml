@@ -1,0 +1,153 @@
+{{- if .Values.generated }}
+{{- $name := printf "%s-generate" .Release.Name | trunc 63 | trimSuffix "-" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-secrets.hook" -10 | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-secrets.hook" -10 | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: {{ keys .Values.generated | sortAlpha | toJson }}
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-secrets.hook" -10 | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-secrets.hook" 0 | nindent 4 }}
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "kumi-secrets.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: generate
+          image: {{ printf "%s:%s" .Values.images.openssl.repository .Values.images.openssl.tag }}
+          command: [sh, -ec]
+          args:
+            - |
+              umask 077
+              gen() {
+                mkdir -p "/work/$2"
+                case "$1" in
+                  password) openssl rand -hex 24 | tr -d '\n' ;;
+                  ec-p256) openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 ;;
+                  aes256) openssl rand -base64 32 | tr -d '\n' ;;
+                  *) echo "unknown generator $1" >&2; exit 1 ;;
+                esac > "/work/$2/$3"
+              }
+              {{- range $secret, $spec := .Values.generated }}
+              {{- range $key, $k := $spec.keys }}
+              {{- if $k.generate }}
+              gen {{ $k.generate | quote }} {{ $secret | quote }} {{ $key | quote }}
+              {{- else }}
+              mkdir -p {{ printf "/work/%s" $secret | quote }} && printf '%s' {{ $k.value | toString | squote }} > {{ printf "/work/%s/%s" $secret $key | quote }}
+              {{- end }}
+              {{- end }}
+              {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: work, mountPath: /work}
+      containers:
+        - name: apply
+          image: {{ printf "%s:%s" .Values.images.kubectl.repository .Values.images.kubectl.tag }}
+          command: [sh, -ec]
+          args:
+            - |
+              ns={{ .Release.Namespace | quote }}
+              ensure() {
+                secret=$1 type=$2
+                if ! kubectl get secret "$secret" -n "$ns" -o json > /tmp/current.json 2>/tmp/err; then
+                  grep -q NotFound /tmp/err || { cat /tmp/err >&2; exit 1; }
+                  set -- ; for f in /work/"$secret"/*; do set -- "$@" --from-file="$(basename "$f")=$f"; done
+                  kubectl create secret generic "$secret" -n "$ns" --type="$type" "$@" --dry-run=client -o json |
+                    jq '.metadata.labels = {"app.kubernetes.io/part-of": "kumi", "app.kubernetes.io/created-by": "kumi-secrets"}' |
+                    kubectl create -f - >/dev/null
+                  echo "created $secret"
+                  return
+                fi
+                for f in /work/"$secret"/*; do
+                  key=$(basename "$f")
+                  if [ "$(jq -r --arg k "$key" '.data[$k] // empty' /tmp/current.json)" = "" ]; then
+                    patch=$(jq -nc --arg k "$key" --arg v "$(base64 -w0 < "$f")" '[{op: "add", path: ("/data/" + $k), value: $v}]')
+                    kubectl patch secret "$secret" -n "$ns" --type=json -p "$patch" >/dev/null
+                    echo "added $secret/$key"
+                  fi
+                done
+              }
+              {{- range $secret, $spec := .Values.generated }}
+              ensure {{ $secret | quote }} {{ $spec.type | default "Opaque" | quote }}
+              {{- end }}
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: work, mountPath: /work, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: work
+          emptyDir: {medium: Memory, sizeLimit: 4Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+{{- end }}

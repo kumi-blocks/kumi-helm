@@ -1,0 +1,12 @@
+apiVersion: v2
+name: kumi-secrets
+description: "The Secrets of a Kumi environment: a Job that generates the missing ones (passwords, EC P-256 key rings, 256-bit cipher keys) without ever changing a key that exists, and the Secrets that come from values (the license package)."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/kumi-helm
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks

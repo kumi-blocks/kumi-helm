@@ -147,6 +147,9 @@ spec:
             {{- end }}
           env:
             {{- include "kumi.downwardEnv" . | nindent 12 }}
+            {{- include "kumi.mountedEnv" $ | nindent 12 }}
+            {{- $urls := mergeOverwrite (deepCopy (($.Values.database | default dict).urls | default dict)) (deepCopy (($c.database | default dict).urls | default dict)) }}
+            {{- include "kumi.databaseEnv" (dict "root" $ "urls" $urls) | nindent 12 }}
             {{- with $c.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -166,6 +169,12 @@ spec:
             {{- with $c.existingSecret }}
             - secretRef:
                 name: {{ . }}
+            {{- end }}
+            {{- if ne (toString $c.inheritConfig) "false" }}
+            {{- range $.Values.envFromSecrets }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
             {{- end }}
           {{- with $probes.startup }}
           startupProbe:
@@ -193,6 +202,7 @@ spec:
               mountPath: {{ $c.filesMountPath | default "/config" }}
               readOnly: true
             {{- end }}
+            {{- include "kumi.mountedVolumeMounts" $ | nindent 12 }}
             {{- with $c.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -205,6 +215,7 @@ spec:
           configMap:
             name: {{ $full }}-files
         {{- end }}
+        {{- include "kumi.mountedVolumes" $ | nindent 8 }}
         {{- with $c.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

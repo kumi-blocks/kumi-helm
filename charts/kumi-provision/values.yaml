@@ -1,0 +1,39 @@
+images:
+  postgres: {repository: postgres, tag: 18-alpine}
+  rpk: {repository: redpandadata/redpanda, tag: v26.3.2}
+
+postgres:
+  enabled: true
+  host: ""
+  port: 5432
+  sslmode: require
+  # An admin login (keys username and password): the superuser of CloudNativePG, or the master user of a managed
+  # Postgres. It needs CREATEROLE and CREATEDB, nothing else.
+  adminSecret: kumi-pg-admin
+  # One entry per database. Every role is a LOGIN role without SUPERUSER, CREATEDB, CREATEROLE or BYPASSRLS, and its
+  # password is set from passwordSecret (key = role name) on every run. The owner owns the database; schemas are
+  # created empty for their owner, and the service migrations create everything inside.
+  databases: {}
+  #  kura:
+  #    passwordSecret: kura-db
+  #    owner: kura_owner
+  #    roles: [kura_owner, kura_app, kura_jobs]
+  #    schemas: [{name: casdoor, owner: kagi_engine}]
+  # Roles that may connect to the maintenance database postgres, which CloudNativePG closes to PUBLIC.
+  maintenanceRoles: []
+
+kafka:
+  enabled: true
+  brokers: ""
+  replicas: 1
+  # Topic groups, one per producer. Each group: enabled, partitions, config (applied to new and existing topics), names.
+  topics: {}
+  #  kura:
+  #    enabled: true
+  #    partitions: 3
+  #    config: {cleanup.policy: delete, retention.ms: "604800000"}
+  #    names: [kura.ledger.v1]
+
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {cpu: 500m, memory: 128Mi}

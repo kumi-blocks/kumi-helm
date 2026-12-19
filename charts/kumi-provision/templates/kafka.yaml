@@ -1,0 +1,48 @@
+{{- $k := .Values.kafka }}
+{{- if $k.enabled }}
+{{- $groups := dict }}
+{{- range $name, $g := $k.topics }}{{ if ne (toString $g.enabled) "false" }}{{ $_ := set $groups $name $g }}{{ end }}{{ end }}
+{{- if $groups }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-kafka" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-provision.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-provision.hook" 0 | nindent 4 }}
+spec:
+  backoffLimit: 20
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "kumi-provision.labels" . | nindent 8 }}
+    spec:
+      {{- include "kumi-provision.pod" (dict "uid" 101) | nindent 6 }}
+      containers:
+        - name: rpk
+          image: {{ printf "%s:%s" .Values.images.rpk.repository .Values.images.rpk.tag }}
+          command: [bash, -ec]
+          args:
+            - |
+              until rpk cluster info >/dev/null 2>&1; do sleep 2; done
+              {{- range $name, $g := $groups }}
+              {{- $config := list }}
+              {{- range $ck, $cv := $g.config }}{{ $config = append $config (printf "%s=%s" $ck (toString $cv)) }}{{ end }}
+              rpk topic create {{ join " " $g.names }} -p {{ $g.partitions | default 3 }} -r {{ $k.replicas | default 1 }}{{ range $config }} -c {{ . }}{{ end }} --if-not-exists
+              {{- if $config }}
+              rpk topic alter-config {{ join " " $g.names }}{{ range $config }} --set {{ . }}{{ end }}
+              {{- end }}
+              echo "topics {{ $name }} ready"
+              {{- end }}
+          env:
+            - {name: RPK_BROKERS, value: {{ $k.brokers | required "kafka.brokers is required" | quote }}}
+            - {name: HOME, value: /tmp}
+          {{- include "kumi-provision.container" . | nindent 10 }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+{{- end }}
+{{- end }}

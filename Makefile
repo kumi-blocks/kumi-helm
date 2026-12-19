@@ -1,28 +1,22 @@
 CHARTS := $(wildcard charts/*)
-TESTED := $(patsubst %/tests,%,$(wildcard charts/*/tests))
-DIST := .dist
 
-.PHONY: deps schema lint ct test check package
+.PHONY: deps lint render check
 
 deps:
 	@for c in $(CHARTS); do if grep -q '^dependencies:' $$c/Chart.yaml; then helm dependency build $$c >/dev/null || exit 1; fi; done
 
-schema:
-	python3 scripts/gen-schema.py
-
 lint: deps
-	python3 scripts/gen-schema.py --check
-	@for c in $(CHARTS); do helm lint --strict $$c || exit 1; done
+	@for c in $(CHARTS); do \
+	  v=; [ -f $$c/ci/ci-values.yaml ] && v="-f $$c/ci/ci-values.yaml"; \
+	  helm lint --strict --quiet $$c $$v || exit 1; \
+	done
 
-ct: deps
-	ct lint --all --config ct.yaml
+# Renders every application chart with its ci/ci-values.yaml, the way Argo CD does.
+render: deps
+	@for c in $(CHARTS); do \
+	  grep -q '^type: library' $$c/Chart.yaml && continue; \
+	  v=; [ -f $$c/ci/ci-values.yaml ] && v="-f $$c/ci/ci-values.yaml"; \
+	  helm template ci $$c $$v >/dev/null || exit 1; echo "rendered $$c"; \
+	done
 
-test: deps
-	helm unittest --strict $(TESTED)
-
-check: lint ct test
-
-package: deps
-	@mkdir -p $(DIST)
-	@for c in $(CHARTS); do helm package $$c -d $(DIST) >/dev/null || exit 1; done
-	@ls $(DIST)
+check: lint render

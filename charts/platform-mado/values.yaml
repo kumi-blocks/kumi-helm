@@ -1,0 +1,85 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-blocks
+  imagePullSecrets: []
+  # DEPLOYMENT_ENV of every component.
+  environment: ""
+  otel:
+    # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
+    endpoint: ""
+
+image:
+  repository: mado
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+config:
+  MADO_CLIENT_SIGNING_RING: mado-client
+  KEYS_CIPHER_KEY: mado-sessions
+secretEnv: {}
+existingSecret: ""
+envFromSecrets: []
+files: {}
+
+# Mado migrates into the public schema of its own database, as the owner.
+database:
+  host: ""
+  port: 5432
+  name: mado
+  sslmode: require
+  passwordSecret: mado-db
+  roles:
+    owner: mado_owner
+  urls:
+    DATABASE_URL: owner
+
+keys:
+  provider: local
+  secret: mado-keys
+  dir: /etc/kumi/keys
+  rings: [mado-client]
+  ciphers: [mado-sessions]
+
+license:
+  enabled: false
+tenancy: {}
+
+route:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+  rules:
+    - {path: /, component: server}
+
+networkPolicy:
+  enabled: false
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}
+
+components:
+  server:
+    runMode: all
+
+migrations:
+  enabled: true
+  mounts: false
+  database:
+    urls:
+      DATABASE_URL: owner
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}

@@ -1,0 +1,69 @@
+{{- if .Values.buckets }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-buckets" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-objectstore.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 20
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: kumi
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: buckets
+          image: {{ printf "%s:%s" .Values.images.awscli.repository .Values.images.awscli.tag }}
+          command: [bash, -ec]
+          args:
+            - |
+              until aws s3api list-buckets >/dev/null 2>&1; do sleep 2; done
+              {{- range $b := .Values.buckets }}
+              if ! aws s3api head-bucket --bucket {{ .name }} 2>/dev/null; then
+                aws s3api create-bucket --bucket {{ .name }}{{ if .objectLock }} --object-lock-enabled-for-bucket{{ end }} >/dev/null
+              fi
+              {{- if .objectLock }}
+              aws s3api get-object-lock-configuration --bucket {{ .name }} --query ObjectLockConfiguration.ObjectLockEnabled --output text | grep -qx Enabled
+              {{- end }}
+              {{- if .encryption }}
+              aws s3api put-bucket-encryption --bucket {{ .name }} \
+                --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+              {{- end }}
+              {{- with .expireDays }}
+              aws s3api put-bucket-lifecycle-configuration --bucket {{ $b.name }} \
+                --lifecycle-configuration '{"Rules":[{"ID":"expire","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":{{ . }}}}]}'
+              {{- end }}
+              echo "bucket {{ .name }} ready"
+              {{- end }}
+          env:
+            - {name: AWS_ENDPOINT_URL, value: {{ printf "http://%s:8333" .Release.Name | quote }}}
+            - {name: AWS_REGION, value: {{ .Values.region | quote }}}
+            - {name: HOME, value: /tmp}
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: {secretKeyRef: {name: {{ .Values.adminSecret }}, key: STORAGE_S3_ACCESS_KEY}}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.adminSecret }}, key: STORAGE_S3_SECRET_KEY}}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            {{- include "kumi-objectstore.securityContext" . | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+{{- end }}

@@ -1,14 +1,16 @@
 nameOverride: ""
 
 global:
-  imageRegistry: ghcr.io/kumi-labs
+  imageRegistry: ghcr.io/kumi-blocks
   imagePullSecrets: []
+  # DEPLOYMENT_ENV of every component.
   environment: ""
   otel:
+    # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
     endpoint: ""
 
 image:
-  repository: platform-kagi
+  repository: kagi
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -19,74 +21,92 @@ serviceAccount:
   name: ""
   annotations: {}
 
+# app.conf keys of the engine are read from env vars of the same name.
 config:
-  TENANCY_MODE: shared
-  AUTH_JWKS_URL: http://localhost:8080/oauth2/jwks
-  AUTH_AUDIENCE: kagi
-  KAGI_SCOPE_AUDIENCES: ledger=kura,webhooks=nagare,hashira=hashira,kagi=kagi
+  runmode: prod
+  driverName: postgres
+  dbName: kagi
+  socks5Proxy: ""
+  logConfig: '{"adapter":"console"}'
+  DATABASE_SCHEMA: kumi
   DATABASE_APP_ROLE: kagi_app
-  OTEL_SERVICE_NAME: platform-kagi
-
-# DATABASE_PASSWORD, DATABASE_MIGRATION_PASSWORD, KAGI_VAULT_TOKEN and anything else sensitive.
+  KEYS_SIGNING_RING: kumi-access
+  KEYS_CIPHER_KEY: kagi-cipher
 secretEnv: {}
 existingSecret: ""
-
+# Secrets whose keys are env vars: KAGI_PLATFORM_ADMIN_SECRET, KAGI_BOOTSTRAP_ADMIN_PASSWORD and the storage keys.
+envFromSecrets: []
 files: {}
 
+# The engine (casdoor schema, owned by `engine`) and Kagi (kumi_identity schema, created by `owner` at boot) share one
+# database. Passwords are read from passwordSecret, one key per role name.
+database:
+  host: ""
+  port: 5432
+  name: kagi
+  sslmode: require
+  passwordSecret: kagi-db
+  roles:
+    owner: kagi_owner
+    engine: kagi_engine
+    app: kagi_app
+  urls:
+    dataSourceName: {role: engine, format: dsn, params: {search_path: casdoor}}
+    DATABASE_URL: app
+    DATABASE_MIGRATION_URL: owner
+
+keys:
+  provider: local
+  secret: kagi-keys
+  dir: /etc/kumi/keys
+  rings: [kumi-access, kumi-access-id-token]
+  ciphers: [kagi-cipher]
+
+license:
+  enabled: false
+
+tenancy: {}
+
+route:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+  rules:
+    - {path: /, component: server, port: 8000}
+
 networkPolicy:
-  enabled: true
+  enabled: false
   from: []
   probeCIDRs: []
 
 componentDefaults:
   replicas: 1
   resources:
-    requests: {cpu: 100m, memory: 512Mi}
-    limits: {cpu: 1500m, memory: 768Mi}
-  probes:
-    startup:
-      httpGet: {path: /healthz, port: admin}
-      periodSeconds: 5
-      failureThreshold: 60
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
 
+# Kagi migrates at boot without a lock, so it runs one replica and is replaced, not rolled.
 components:
-  # Kagi still runs Flyway when it starts (MIGRATE_ON_START): it has no separate migrate command yet.
-  auth-api:
-    runMode: api
-    config:
-      MIGRATE_ON_START: "true"
-    networkPolicy:
-      from:
-        - namespaceSelector: {}
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/part-of: kumi
-    expose:
-      enabled: false
-      type: LoadBalancer
+  server:
+    runMode: all
+    strategy: {type: Recreate}
+    ports:
+      - {name: http, containerPort: 8000}
+      - {name: admin, containerPort: 8081}
+    service:
       ports:
-        - {name: http, port: 8110, targetPort: http}
-        - {name: admin, port: 8111, targetPort: admin}
-  worker:
-    runMode: worker
+        - {name: http, port: 8000, targetPort: http}
+    podSecurityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+    probes:
+      startup:
+        httpGet: {path: /healthz, port: admin}
+        periodSeconds: 3
+        failureThreshold: 100
+    extraVolumes:
+      - name: logs
+        emptyDir: {sizeLimit: 64Mi}
+    extraVolumeMounts:
+      - {name: logs, mountPath: /logs}
 
 migrations:
   enabled: false
-
-topics:
-  enabled: true
-  brokers: ""
-  partitions: 3
-  replicas: 1
-  configs:
-    cleanup.policy: delete
-    retention.ms: "604800000"
-  names:
-    - kagi.key.v1
-  image:
-    registry: docker.io
-    repository: redpandadata/redpanda
-    tag: v26.3.2
-  resources:
-    requests: {cpu: 10m, memory: 32Mi}
-    limits: {cpu: 200m, memory: 128Mi}

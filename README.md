@@ -1,44 +1,34 @@
 # kumi-helm
 
-Charts Helm dos blocos da Kumi, publicados em `oci://ghcr.io/kumi-labs/charts`. A decisão está no ADR-0015, no workspace (`docs/adr/0015-kubernetes-helm-e-ambientes.md`). Os ambientes (valores, versões e o Argo CD que os aplica) ficam no `kumi-labs/kumi-gitops`.
+Charts Helm da Kumi: um por serviço e os de infra mínima de um ambiente. Quem instala é o Argo CD do ambiente, pelo `kumi-gitops`, que lê os charts deste repositório pelo caminho no git (sem registry de charts) e aplica os values de cada ambiente.
 
-## Layout
-
-| Caminho | O que é |
+| Chart | O que é |
 |---|---|
-| `charts/kumi-common` | chart de biblioteca: Deployments por `RUN_MODE`, Services, ConfigMap/Secret, HPA/PDB, NetworkPolicy e os jobs de tópicos e migração. Os blocos só chamam os templates dele |
-| `charts/core-kura` | Kura: `core-kura-ledger-api`, `core-kura-query-api` e os workers `outbox`, `projector`, `partitions` e `provisioner` |
-| `charts/platform-hashira` | Hashira: `platform-hashira-tenants-api` e os workers `outbox` e `provisioner` |
-| `charts/platform-kagi` | Kagi: `platform-kagi-auth-api` e `platform-kagi-worker` |
-| `charts/edge-torii` | borda: `edge-envoy`, `edge-torii-authz-api` e `edge-torii-ratelimit-api` |
-| `charts/kumi-postgres` | Postgres no CloudNativePG: cluster, roles, bancos e o Service externo |
-| `scripts/` | `gen-schema.py` (gera os `values.schema.json`) |
+| `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, NetworkPolicy, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
+| `platform-kagi`, `platform-kanri`, `core-kura`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
+| `kumi-secrets` | os Secrets do ambiente: gera no cluster o que falta (senhas, chaves EC P-256, chaves AES) e nunca muda o que existe (ADR 35) |
+| `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36) |
+| `kumi-provision` | Jobs idempotentes: roles, bancos e schemas no Postgres, e os tópicos no Kafka (ADR 36) |
+| `kumi-objectstore` | SeaweedFS num pod, S3 com object lock, SSE-S3 e lifecycle; cria os buckets e um usuário por serviço |
+| `kumi-gateway` | GatewayClass, EnvoyProxy e o Gateway onde os HTTPRoute dos serviços se ligam |
+| `kumi-lgtm` | `grafana/otel-lgtm` num pod, o destino de observabilidade do dev (ADR 37) |
 
-O nome de cada Deployment segue `[bloco]-[nome]-[serviço]-[api|worker]`: o chart se chama `<bloco>-<nome>` e cada componente em `components` vira `<chart>-<componente>`, com o `RUN_MODE` e a configuração dele.
+## Como um serviço recebe o ambiente
 
-## Charts
+Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`kumi-secrets` no dev, o gerenciador da nuvem do cliente no BYOC).
+
+- `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) com a senha lida por `secretKeyRef`.
+- `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
+- `license`: o Secret com `license.jwt`, montado em `/etc/kumi/license`.
+- `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` de um Secret).
+- `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
+- `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
+- `config`: variáveis do serviço; aceitam template (`{{ .Values.global.domain }}`).
+
+## Checagens
 
 ```sh
-make check     # schema gerado, helm lint --strict, ct lint e helm unittest
-make package   # .dist/*.tgz
+make check   # helm lint --strict e helm template de cada chart com o seu ci/ci-values.yaml
 ```
 
-- **Publicação na `develop`:** em todo push na `develop`, depois do `ci-ok`, o job `publish` publica com o `GITHUB_TOKEN` cada chart que mudou no push, como `<version do Chart.yaml>-dev.<sha7>`. Exemplo: `0.1.1-dev.9cc1d44`. Uma mudança no `kumi-common` publica também os charts que dependem dele.
-- **Release (ADR-0028):**
-  - Abra um PR da `develop` para a `main` com o título `Release X.Y.Z`.
-  - No merge, a esteira publica na versão `X.Y.Z` cada chart que mudou desde a última release, cria as tags `vX.Y.Z` e `<chart>/vX.Y.Z` e a release do GitHub com a lista dos charts.
-  - Ninguém sobe `version` à mão: o `version` do `Chart.yaml` é só a base das versões de dev, e a esteira injeta a versão da release no `helm package`. Versão já publicada não é sobrescrita.
-  - O `appVersion` é a versão do serviço.
-- `values.schema.json`: os quatro blocos compartilham um schema, gerado por `scripts/gen-schema.py` (`make schema`). Não edite o JSON à mão; o CI roda `--check`. O `kumi-postgres` tem o seu.
-- Testes: `charts/*/tests` (helm-unittest). Depois de mexer no `kumi-common`, rode `make deps` (os blocos levam uma cópia dele em `charts/`).
-- CI: `.github/workflows/ci.yml` chama o `helm-ci.yml` do `kumi-tools` (mesmas versões de helm, helm-unittest e ct) e confere o schema.
-- Instalar do GHCR: `helm install core-kura oci://ghcr.io/kumi-labs/charts/core-kura --version 0.1.0 -f meus-valores.yaml`.
-
-## Ambientes
-
-Nenhum ambiente é instalado daqui. O `kumi-labs/kumi-gitops` declara, por ambiente, a versão de cada chart, os valores e a tag da imagem; o Argo CD do cluster aplica. O ambiente de dev (portas, acesso do Mac, segredos, imagens) está descrito no README daquele repositório.
-
-Para uma mudança de chart chegar a um ambiente:
-1. Faça merge na `develop`. O job `publish` publica `<version>-dev.<sha7>`, e o link aparece no resumo do run.
-2. No dev, mude por PR o `targetRevision` do Application no `kumi-gitops` para essa versão.
-3. Para a release, a versão estável sai do PR `Release X.Y.Z`.
+O CI (`.github/workflows/ci.yml`) roda o mesmo em todo PR e push na `develop`.

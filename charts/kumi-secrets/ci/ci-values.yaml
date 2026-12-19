@@ -1,0 +1,16 @@
+generated:
+  kura-db:
+    keys:
+      kura_owner: {generate: password}
+  kumi-pg-admin:
+    type: kubernetes.io/basic-auth
+    keys:
+      username: {value: postgres}
+      password: {generate: password}
+  kagi-keys:
+    keys:
+      kumi-access.pem: {generate: ec-p256}
+      kagi-cipher: {generate: aes256}
+static:
+  kumi-license:
+    license.jwt: x

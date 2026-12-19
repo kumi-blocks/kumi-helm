@@ -1,0 +1,15 @@
+{{- range $name, $data := .Values.static }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" $ | nindent 4 }}
+type: Opaque
+stringData:
+  {{- range $k, $v := $data }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}
+{{- end }}

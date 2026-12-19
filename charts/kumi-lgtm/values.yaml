@@ -1,0 +1,11 @@
+image: {repository: grafana/otel-lgtm, tag: 0.44.0}
+
+# Telemetry is kept for the life of the pod unless persistence is on.
+persistence:
+  enabled: false
+  size: 5Gi
+  storageClass: ""
+
+resources:
+  requests: {cpu: 100m, memory: 512Mi}
+  limits: {cpu: "1", memory: 1Gi}

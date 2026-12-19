@@ -59,7 +59,7 @@ app.kubernetes.io/component: {{ .name }}
 {{- $global := .root.Values.global | default dict -}}
 {{- $img := mergeOverwrite (deepCopy (.root.Values.image | default dict)) (deepCopy (.image | default dict)) -}}
 {{- $registry := $img.registry | default $global.imageRegistry -}}
-{{- $tag := $img.tag | default .root.Chart.AppVersion -}}
+{{- $tag := $img.tag | default $global.imageTag | default .root.Chart.AppVersion -}}
 {{- if $img.digest -}}
 {{- $tag = printf "%s@%s" $tag $img.digest -}}
 {{- end -}}
@@ -102,6 +102,9 @@ imagePullSecrets:
 {{- $_ := set $env "RUN_MODE" . -}}
 {{- end -}}
 {{- $env = mergeOverwrite $env (deepCopy (.config | default dict)) -}}
+{{- range $k, $v := $env -}}
+{{- $_ := set $env $k (tpl (toString $v) $.root) -}}
+{{- end -}}
 {{- toYaml $env -}}
 {{- end -}}
 

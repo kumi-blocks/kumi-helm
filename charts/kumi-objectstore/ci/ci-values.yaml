@@ -1,0 +1,4 @@
+users:
+  - {name: kiroku, secret: kiroku-storage, buckets: [kiroku-archive]}
+buckets:
+  - {name: kiroku-archive, objectLock: true, encryption: true, expireDays: 8}

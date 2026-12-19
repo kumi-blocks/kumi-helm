@@ -1,0 +1,9 @@
+postgres:
+  host: postgres
+  maintenanceRoles: [kura_owner]
+  databases:
+    kura: {passwordSecret: kura-db, owner: kura_owner, roles: [kura_owner, kura_app], schemas: [{name: extra, owner: kura_owner}]}
+kafka:
+  brokers: redpanda:9092
+  topics:
+    kura: {partitions: 3, config: {retention.ms: "604800000"}, names: [kura.ledger.v1]}

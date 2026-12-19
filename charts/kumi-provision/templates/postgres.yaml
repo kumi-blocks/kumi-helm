@@ -1,0 +1,87 @@
+{{- $pg := .Values.postgres }}
+{{- if and $pg.enabled $pg.databases }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-postgres" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-provision.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-provision.hook" 0 | nindent 4 }}
+spec:
+  backoffLimit: 20
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "kumi-provision.labels" . | nindent 8 }}
+    spec:
+      {{- include "kumi-provision.pod" (dict "uid" 70) | nindent 6 }}
+      containers:
+        - name: postgres
+          image: {{ printf "%s:%s" .Values.images.postgres.repository .Values.images.postgres.tag }}
+          command: [sh, -ec]
+          args:
+            - |
+              until pg_isready -q; do sleep 2; done
+              role() {
+                psql -X -q -v ON_ERROR_STOP=1 -d postgres -v role="$1" -v pw="$2" <<'SQL'
+              SELECT format('CREATE ROLE %I LOGIN', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
+              ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'pw';
+              SELECT format('GRANT %I TO CURRENT_USER', :'role') WHERE NOT pg_has_role(CURRENT_USER, :'role', 'MEMBER') \gexec
+              SQL
+              }
+              database() {
+                psql -X -q -v ON_ERROR_STOP=1 -d postgres -v db="$1" -v owner="$2" <<'SQL'
+              SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'owner') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'db') \gexec
+              ALTER DATABASE :"db" OWNER TO :"owner";
+              REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+              SQL
+              }
+              connect() {
+                echo 'GRANT CONNECT ON DATABASE :"db" TO :"role";' | psql -X -q -v ON_ERROR_STOP=1 -d postgres -v db="$1" -v role="$2"
+              }
+              schema() {
+                psql -X -q -v ON_ERROR_STOP=1 -d "$1" -v schema="$2" -v owner="$3" <<'SQL'
+              CREATE SCHEMA IF NOT EXISTS :"schema" AUTHORIZATION :"owner";
+              ALTER SCHEMA :"schema" OWNER TO :"owner";
+              SQL
+              }
+              {{- $i := 0 }}
+              {{- range $db, $spec := $pg.databases }}
+              {{- range $spec.roles }}
+              role {{ . | quote }} "$PW_{{ $db | replace "-" "_" | upper }}_{{ . | upper }}"
+              {{- end }}
+              database {{ $db | quote }} {{ $spec.owner | quote }}
+              {{- range $spec.roles }}
+              connect {{ $db | quote }} {{ . | quote }}
+              {{- end }}
+              {{- range $spec.schemas }}
+              schema {{ $db | quote }} {{ .name | quote }} {{ .owner | quote }}
+              {{- end }}
+              echo "database {{ $db }} ready"
+              {{- end }}
+              {{- range $pg.maintenanceRoles }}
+              connect postgres {{ . | quote }}
+              {{- end }}
+          env:
+            - {name: PGHOST, value: {{ $pg.host | required "postgres.host is required" | quote }}}
+            - {name: PGPORT, value: {{ $pg.port | toString | quote }}}
+            - {name: PGSSLMODE, value: {{ $pg.sslmode | quote }}}
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: {{ $pg.adminSecret }}, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: {{ $pg.adminSecret }}, key: password}}
+            {{- range $db, $spec := $pg.databases }}
+            {{- range $spec.roles }}
+            - name: PW_{{ $db | replace "-" "_" | upper }}_{{ . | upper }}
+              valueFrom: {secretKeyRef: {name: {{ $spec.passwordSecret }}, key: {{ . }}}}
+            {{- end }}
+            {{- end }}
+          {{- include "kumi-provision.container" . | nindent 10 }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+{{- end }}

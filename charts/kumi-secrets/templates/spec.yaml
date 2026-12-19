@@ -1,0 +1,20 @@
+{{- if .Values.generated }}
+{{- $spec := dict }}
+{{- range $secret, $s := .Values.generated }}
+{{- $keys := dict }}
+{{- range $key, $k := $s.keys }}{{ $_ := set $keys $key ($k.generate | default "value") }}{{ end }}
+{{- $_ := set $spec $secret (dict "type" ($s.type | default "Opaque") "keys" $keys) }}
+{{- end }}
+# What the generator ensures, without values. Applied after the generator runs, it also makes Argo CD sync this
+# chart (and so run the generator) whenever the list changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-spec" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-secrets.labels" . | nindent 4 }}
+data:
+  generated.yaml: |
+    {{- toYaml $spec | nindent 4 }}
+{{- end }}

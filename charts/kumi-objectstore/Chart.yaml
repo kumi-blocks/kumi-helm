@@ -1,0 +1,13 @@
+apiVersion: v2
+name: kumi-objectstore
+description: "S3-compatible object storage for dev and local clusters (SeaweedFS, one pod), with one identity per service and the buckets of ADR 33. Not for BYOC: there the customer's cloud provides the buckets."
+type: application
+version: 0.1.0
+appVersion: "4.03"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/kumi-helm
+  - https://github.com/seaweedfs/seaweedfs
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks

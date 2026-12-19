@@ -1,0 +1,96 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-blocks
+  imagePullSecrets: []
+  # DEPLOYMENT_ENV of every component.
+  environment: ""
+  otel:
+    # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
+    endpoint: ""
+
+image:
+  repository: kiroku
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+config:
+  AUTH_AUDIENCE: kiroku
+  DATABASE_SCHEMA: kiroku
+  DATABASE_APP_ROLE: kiroku_app
+  DATABASE_JOBS_ROLE: kiroku_jobs
+  KIROKU_CHECKPOINT_RING: kiroku-checkpoint
+secretEnv: {}
+existingSecret: ""
+# The storage credentials (STORAGE_S3_ACCESS_KEY, STORAGE_S3_SECRET_KEY) when the bucket needs static keys.
+envFromSecrets: []
+files: {}
+
+database:
+  host: ""
+  port: 5432
+  name: kiroku
+  sslmode: require
+  passwordSecret: kiroku-db
+  roles:
+    owner: kiroku_owner
+    app: kiroku_app
+    jobs: kiroku_jobs
+  urls:
+    DATABASE_URL: app
+    KIROKU_JOBS_DATABASE_URL: jobs
+    KIROKU_MAINTENANCE_DATABASE_URL: owner
+
+keys:
+  provider: local
+  secret: kiroku-keys
+  dir: /etc/kumi/keys
+  rings: [kiroku-checkpoint]
+  ciphers: []
+
+license:
+  enabled: false
+
+tenancy:
+  feed: kafka
+  secret: kumi-license
+
+route:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+  rules:
+    - {path: /kiroku, component: server}
+
+networkPolicy:
+  enabled: false
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+components:
+  server:
+    runMode: all
+    tmpSizeLimit: 256Mi
+
+migrations:
+  enabled: true
+  database:
+    urls:
+      DATABASE_URL: app
+      DATABASE_MIGRATION_URL: owner
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}

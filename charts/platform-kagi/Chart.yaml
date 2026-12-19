@@ -1,16 +1,16 @@
 apiVersion: v2
 name: platform-kagi
-description: "Kagi authorization server (platform block): OAuth/OIDC API and the key rotation worker."
+description: "Kagi, the Kumi identity provider (Casdoor fork): OAuth 2.1 and OIDC issuer of every Kumi token."
 type: application
-version: 0.1.1
+version: 0.2.0
 appVersion: "0.1.0"
-home: https://github.com/kumi-labs/kumi-helm
+home: https://github.com/kumi-blocks/kumi-helm
 sources:
-  - https://github.com/kumi-labs/platform-kagi
+  - https://github.com/kumi-blocks/kagi
 maintainers:
-  - name: kumi-labs
-    url: https://github.com/kumi-labs
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks
 dependencies:
   - name: kumi-common
-    version: 0.1.0
+    version: 0.2.0
     repository: file://../kumi-common

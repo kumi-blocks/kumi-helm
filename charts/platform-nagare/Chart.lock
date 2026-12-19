@@ -1,6 +1,6 @@
 dependencies:
 - name: kumi-common
   repository: file://../kumi-common
-  version: 0.1.0
-digest: sha256:731890828a19e44eb8c320d755c7e061b9234de784d76ee28cfbc1420085ed2b
-generated: "2026-12-14T14:13:28.250872-03:00"
+  version: 0.2.0
+digest: sha256:1401dc926e336a72f82ecf51e200c626d47e2fbd6bc3c8da872ef83a0029c8b1
+generated: "2026-12-18T20:48:24.475165-03:00"

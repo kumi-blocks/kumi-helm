@@ -1,0 +1,16 @@
+apiVersion: v2
+name: platform-mado
+description: "Mado, the Kumi web console and its BFF."
+type: application
+version: 0.2.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/mado
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks
+dependencies:
+  - name: kumi-common
+    version: 0.2.0
+    repository: file://../kumi-common

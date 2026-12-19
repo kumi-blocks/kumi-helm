@@ -1,0 +1,33 @@
+name: kumi
+
+# The GatewayClass, created here when the environment installs the controller itself (Envoy Gateway in dev).
+gatewayClass:
+  create: true
+  name: kumi
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+
+# Namespaces whose HTTPRoutes may attach.
+allowedRoutes:
+  namespaces:
+    from: Same
+
+listeners:
+  - {name: http, protocol: HTTP, port: 80}
+#  - name: https
+#    protocol: HTTPS
+#    port: 443
+#    hostname: "*.example.com"
+#    tls: {mode: Terminate, certificateRefs: [{name: kumi-tls}]}
+
+# Envoy Gateway only: the proxy behind the Gateway, with a fixed Service name so DNS and load balancer settings can
+# point at it. Turn off with another controller.
+envoyProxy:
+  enabled: true
+  service:
+    name: kumi-gateway
+    type: LoadBalancer
+    annotations: {}
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}

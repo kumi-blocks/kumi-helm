@@ -1,10 +1,13 @@
-# Cluster name; empty means the release name.
+# Cluster name; empty means the release name. Clients connect to <name>-rw.
 clusterName: ""
 
 instances: 1
 # Postgres image; empty means the operator's default.
 imageName: ""
 imagePullSecrets: []
+
+# A kubernetes.io/basic-auth Secret (username postgres) that the operator uses as the superuser password.
+superuserSecret: kumi-pg-admin
 
 storage:
   size: 5Gi
@@ -16,31 +19,3 @@ resources:
 
 parameters:
   max_connections: "200"
-
-# Owner of the bootstrap database, also used by the migration jobs and the admin workers.
-owner:
-  name: kumi
-  database: kumi
-  superuser: true
-  password: ""
-  existingSecret: ""
-
-# Login roles; the apps connect with these (NOSUPERUSER, NOBYPASSRLS unless set).
-roles: []
-#  - name: kura_app
-#    password: ""
-#    existingSecret: ""
-
-# Databases, owned by `owner.name` unless set. CloudNativePG revokes CONNECT from PUBLIC, so list the
-# roles that connect to each one. The bootstrap database can be listed too, to grant CONNECT on it.
-databases: []
-#  - name: hashira
-#    connect: [hashira_app]
-
-# A second Service on the primary, for clients outside the cluster.
-expose:
-  enabled: false
-  type: LoadBalancer
-  port: 5432
-  annotations: {}
-  loadBalancerSourceRanges: []

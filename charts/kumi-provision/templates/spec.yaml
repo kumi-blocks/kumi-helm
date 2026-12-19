@@ -1,0 +1,18 @@
+# What the provisioning Jobs ensure. Applied after they succeed, it also makes Argo CD sync this chart (and so run
+# the Jobs) whenever the list changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-spec" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-provision.labels" . | nindent 4 }}
+data:
+  {{- if .Values.postgres.enabled }}
+  postgres.yaml: |
+    {{- toYaml (omit .Values.postgres "enabled") | nindent 4 }}
+  {{- end }}
+  {{- if .Values.kafka.enabled }}
+  kafka.yaml: |
+    {{- toYaml (omit .Values.kafka "enabled") | nindent 4 }}
+  {{- end }}

@@ -1,14 +1,16 @@
 nameOverride: ""
 
 global:
-  imageRegistry: ghcr.io/kumi-labs
+  imageRegistry: ghcr.io/kumi-blocks
   imagePullSecrets: []
+  # DEPLOYMENT_ENV of every component.
   environment: ""
   otel:
+    # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
     endpoint: ""
 
 image:
-  repository: platform-nagare
+  repository: nagare
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -19,102 +21,78 @@ serviceAccount:
   name: ""
   annotations: {}
 
-# Environment shared by every component, rendered into each component's ConfigMap.
 config:
-  TENANCY_SOURCE: hashira
-  TENANCY_MODE: shared
   AUTH_AUDIENCE: nagare
-
-# Sensitive environment shared by every component (DATABASE_URL, NAGARE_VAULT_TOKEN, TENANCY_HASHIRA_CLIENT_SECRET).
+  DATABASE_SCHEMA: nagare
+  DATABASE_APP_ROLE: nagare_app
+  DATABASE_JOBS_ROLE: nagare_jobs
+  KEYS_CIPHER_KEY: nagare-webhook-secrets
 secretEnv: {}
-# Existing Secret whose keys are env vars, loaded by every component.
 existingSecret: ""
-
+envFromSecrets: []
 files: {}
 
-networkPolicy:
+database:
+  host: ""
+  port: 5432
+  name: nagare
+  sslmode: require
+  passwordSecret: nagare-db
+  roles:
+    owner: nagare_owner
+    app: nagare_app
+    jobs: nagare_jobs
+  urls:
+    DATABASE_URL: app
+    NAGARE_JOBS_DATABASE_URL: jobs
+
+keys:
+  provider: local
+  secret: nagare-keys
+  dir: /etc/kumi/keys
+  rings: []
+  ciphers: [nagare-webhook-secrets]
+
+license:
   enabled: true
+  secret: kumi-license
+  deploymentId: ""
+  devTrustedKeys: false
+
+tenancy:
+  feed: kafka
+  secret: kumi-license
+
+route:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+  rules:
+    - {path: /nagare, component: server}
+
+networkPolicy:
+  enabled: false
   from: []
   probeCIDRs: []
-
-# Egress of the components that call customer endpoints (ADR-0020): DNS, the internet outside the private and
-# reserved ranges on 443 and 1024-65535, and the in-cluster dependencies listed in `to`.
-egress:
-  enabled: true
-  components: [delivery-worker]
-  dns:
-    namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: kube-system
-  # The rule to the internet outside deniedCIDRs. An environment that only delivers to receivers listed in `to`
-  # turns it off.
-  internet:
-    enabled: true
-  deniedCIDRs:
-    - 0.0.0.0/8
-    - 10.0.0.0/8
-    - 100.64.0.0/10
-    - 127.0.0.0/8
-    - 169.254.0.0/16
-    - 172.16.0.0/12
-    - 192.0.0.0/24
-    - 192.0.2.0/24
-    - 192.168.0.0/16
-    - 198.18.0.0/15
-    - 198.51.100.0/24
-    - 203.0.113.0/24
-    - 224.0.0.0/4
-    - 240.0.0.0/4
-  # NetworkPolicyEgressRule entries for Postgres, Redpanda, Vault, Hashira, the token issuer and the collector.
-  to: []
 
 componentDefaults:
   replicas: 1
   resources:
-    requests: {cpu: 10m, memory: 32Mi}
-    limits: {cpu: 200m, memory: 128Mi}
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 192Mi}
 
 components:
-  api:
-    runMode: api
-    networkPolicy:
-      from:
-        - namespaceSelector: {}
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: edge-torii
-              app.kubernetes.io/component: envoy
-    # Direct access outside the edge. ADR-0014: off everywhere except the dev environment.
-    expose:
-      enabled: false
-      type: LoadBalancer
-      ports:
-        - {name: http, port: 8140, targetPort: http}
-  delivery-worker:
-    runMode: worker
+  server:
+    runMode: all
     config:
-      NAGARE_WORKERS: ingest,dispatch,cleanup
-    resources:
-      requests: {cpu: 20m, memory: 48Mi}
-      limits: {cpu: 500m, memory: 192Mi}
-  # Needs NAGARE_PROVISIONER_DATABASE_URL (a role that creates tenant schemas) in secretEnv or existingSecret.
-  provisioner-worker:
-    runMode: worker
-    config:
-      NAGARE_WORKERS: provisioner
-      DATABASE_APP_ROLE: nagare_app
-    resources:
-      requests: {cpu: 10m, memory: 24Mi}
-      limits: {cpu: 200m, memory: 96Mi}
+      NAGARE_WORKERS: ingest,dispatch,cleanup,relay
 
-# `platform-nagare migrate up` as a pre-install/pre-upgrade hook (ADR-0008). DATABASE_URL here is the migration owner.
 migrations:
   enabled: true
-  args: [migrate, up]
-  config:
-    DATABASE_APP_ROLE: nagare_app
-  secretEnv: {}
-  existingSecret: ""
+  database:
+    urls:
+      DATABASE_URL: app
+      DATABASE_MIGRATION_URL: owner
   resources:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 500m, memory: 128Mi}

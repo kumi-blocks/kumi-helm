@@ -87,6 +87,10 @@ spec:
           env:
             - name: HOME
               value: /tmp
+            {{- if $job.mounts }}
+            {{- include "kumi.mountedEnv" $root | nindent 12 }}
+            {{- end }}
+            {{- include "kumi.databaseEnv" (dict "root" $root "urls" (($job.database | default dict).urls)) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ $full }}
@@ -107,30 +111,22 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if $job.mounts }}
+            {{- include "kumi.mountedVolumeMounts" $root | nindent 12 }}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
-{{- end -}}
-
-{{- define "kumi.topicsJob" -}}
-{{- $t := .Values.topics | default dict }}
-{{- if and $t.enabled $t.names }}
-{{- $brokers := $t.brokers | default (index (.Values.config | default dict) "KAFKA_BROKERS") | required "topics.brokers or config.KAFKA_BROKERS is required when topics.enabled" }}
-{{- $args := list "topic" "create" "--if-not-exists" "-X" (printf "brokers=%s" $brokers) "-p" (toString ($t.partitions | default 3)) "-r" (toString ($t.replicas | default 1)) }}
-{{- range $k, $v := $t.configs | default dict }}
-{{- $args = concat $args (list "-c" (printf "%s=%s" $k (toString $v))) }}
-{{- end }}
-{{- $args = concat $args $t.names }}
-{{- $job := dict "image" $t.image "command" (list "rpk") "args" $args "inheritConfig" false "resources" $t.resources "podSecurityContext" (dict "runAsUser" 101 "runAsGroup" 101 "fsGroup" 101) "backoffLimit" 6 }}
-{{- include "kumi.hookJob" (dict "root" . "name" "topics" "job" $job "weight" -10) }}
-{{- end }}
+        {{- if $job.mounts }}
+        {{- include "kumi.mountedVolumes" $root | nindent 8 }}
+        {{- end }}
 {{- end -}}
 
 {{- define "kumi.migrationsJob" -}}
 {{- $m := .Values.migrations | default dict }}
 {{- if $m.enabled }}
-{{- $job := mergeOverwrite (dict "args" (list "migrate" "up")) (deepCopy $m) }}
+{{- $job := mergeOverwrite (dict "args" (list "migrate" "up") "mounts" true) (deepCopy $m) }}
 {{- include "kumi.hookJob" (dict "root" . "name" "migrate" "job" $job "weight" 0) }}
 {{- end }}
 {{- end -}}
