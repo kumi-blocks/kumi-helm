@@ -27,7 +27,6 @@ config:
   driverName: postgres
   dbName: kagi
   socks5Proxy: ""
-  logConfig: '{"adapter":"console"}'
   DATABASE_SCHEMA: kumi
   DATABASE_APP_ROLE: kagi_app
   KEYS_SIGNING_RING: kumi-access
@@ -96,17 +95,11 @@ components:
     service:
       ports:
         - {name: http, port: 8000, targetPort: http}
-    podSecurityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
     probes:
       startup:
         httpGet: {path: /healthz, port: admin}
         periodSeconds: 3
         failureThreshold: 100
-    extraVolumes:
-      - name: logs
-        emptyDir: {sizeLimit: 64Mi}
-    extraVolumeMounts:
-      - {name: logs, mountPath: /logs}
 
 migrations:
   enabled: false
