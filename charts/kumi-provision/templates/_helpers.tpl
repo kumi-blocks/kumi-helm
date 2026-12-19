@@ -33,3 +33,7 @@ securityContext:
 volumeMounts:
   - {name: tmp, mountPath: /tmp}
 {{- end -}}
+
+{{- define "kumi-provision.passwordVar" -}}
+{{- regexReplaceAll "[^A-Za-z0-9]" (printf "PW_%s_%s" (index . 0) (index . 1)) "_" | upper -}}
+{{- end -}}

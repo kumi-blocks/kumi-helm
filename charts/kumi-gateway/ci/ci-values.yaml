@@ -1,0 +1,5 @@
+global:
+  domain: example.test
+tls:
+  enabled: true
+  hostnames: ["auth.{{ .Values.global.domain }}"]

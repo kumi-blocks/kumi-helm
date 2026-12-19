@@ -57,3 +57,14 @@ spec:
     {{- range .Values.listeners }}
     - {{- toYaml (merge (deepCopy .) (dict "allowedRoutes" $.Values.allowedRoutes)) | nindent 6 }}
     {{- end }}
+    {{- if .Values.tls.enabled }}
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {name: {{ .Values.tls.secretName }}}
+      allowedRoutes:
+        {{- toYaml .Values.allowedRoutes | nindent 8 }}
+    {{- end }}

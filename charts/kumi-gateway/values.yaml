@@ -11,13 +11,9 @@ allowedRoutes:
   namespaces:
     from: Same
 
+# The ACME solver of tls attaches to the listener named http.
 listeners:
   - {name: http, protocol: HTTP, port: 80}
-#  - name: https
-#    protocol: HTTPS
-#    port: 443
-#    hostname: "*.example.com"
-#    tls: {mode: Terminate, certificateRefs: [{name: kumi-tls}]}
 
 # Envoy Gateway only: the proxy behind the Gateway, with a fixed Service name so DNS and load balancer settings can
 # point at it. Turn off with another controller.
@@ -31,3 +27,13 @@ envoyProxy:
   resources:
     requests: {cpu: 20m, memory: 64Mi}
     limits: {memory: 256Mi}
+
+# HTTPS with a certificate from cert-manager (installed with Gateway API support), issued by ACME over HTTP-01 through
+# the http listener: an HTTPS listener on 443 for the hostnames, which accept templates.
+tls:
+  enabled: false
+  hostnames: []
+  secretName: kumi-tls
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: ""

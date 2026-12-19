@@ -92,7 +92,7 @@ spec:
               {{- if $k.generate }}
               gen {{ $k.generate | quote }} {{ $secret | quote }} {{ $key | quote }}
               {{- else }}
-              mkdir -p {{ printf "/work/%s" $secret | quote }} && printf '%s' {{ $k.value | toString | squote }} > {{ printf "/work/%s/%s" $secret $key | quote }}
+              mkdir -p {{ printf "/work/%s" $secret | quote }} && printf '%s' {{ $k.value | toString | b64enc | squote }} | openssl base64 -d -A > {{ printf "/work/%s/%s" $secret $key | quote }}
               {{- end }}
               {{- end }}
               {{- end }}
@@ -124,9 +124,9 @@ spec:
                 fi
                 for f in /work/"$secret"/*; do
                   key=$(basename "$f")
-                  if [ "$(jq -r --arg k "$key" '.data[$k] // empty' /tmp/current.json)" = "" ]; then
-                    patch=$(jq -nc --arg k "$key" --arg v "$(base64 -w0 < "$f")" '[{op: "add", path: ("/data/" + $k), value: $v}]')
-                    kubectl patch secret "$secret" -n "$ns" --type=json -p "$patch" >/dev/null
+                  if ! jq -e --arg k "$key" '.data // {} | has($k)' /tmp/current.json >/dev/null; then
+                    patch=$(jq -nc --arg k "$key" --arg v "$(base64 -w0 < "$f")" '{data: {($k): $v}}')
+                    kubectl patch secret "$secret" -n "$ns" --type=merge -p "$patch" >/dev/null
                     echo "added $secret/$key"
                   fi
                 done

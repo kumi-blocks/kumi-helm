@@ -26,10 +26,14 @@ spec:
             - |
               until pg_isready -q; do sleep 2; done
               role() {
+                case "$2" in
+                  ""|*[!A-Za-z0-9._~-]*) echo "the password of role $1 is empty or has characters a database URL cannot carry unencoded" >&2; exit 1 ;;
+                esac
                 psql -X -q -v ON_ERROR_STOP=1 -d postgres -v role="$1" -v pw="$2" <<'SQL'
-              SELECT format('CREATE ROLE %I LOGIN', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
-              ALTER ROLE :"role" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'pw';
-              SELECT format('GRANT %I TO CURRENT_USER', :'role') WHERE NOT pg_has_role(CURRENT_USER, :'role', 'MEMBER') \gexec
+              SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
+              SELECT format('ALTER ROLE %I NOSUPERUSER NOBYPASSRLS', :'role') FROM pg_roles WHERE rolname = :'role' AND (rolsuper OR rolbypassrls) \gexec
+              ALTER ROLE :"role" WITH LOGIN NOCREATEDB NOCREATEROLE PASSWORD :'pw';
+              SELECT format('GRANT %I TO CURRENT_USER', :'role') WHERE NOT pg_has_role(CURRENT_USER, :'role', 'USAGE') \gexec
               SQL
               }
               database() {
@@ -51,7 +55,7 @@ spec:
               {{- $i := 0 }}
               {{- range $db, $spec := $pg.databases }}
               {{- range $spec.roles }}
-              role {{ . | quote }} "$PW_{{ $db | replace "-" "_" | upper }}_{{ . | upper }}"
+              role {{ . | quote }} "${ {{- include "kumi-provision.passwordVar" (list $db .) -}} }"
               {{- end }}
               database {{ $db | quote }} {{ $spec.owner | quote }}
               {{- range $spec.roles }}
@@ -76,7 +80,7 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ $pg.adminSecret }}, key: password}}
             {{- range $db, $spec := $pg.databases }}
             {{- range $spec.roles }}
-            - name: PW_{{ $db | replace "-" "_" | upper }}_{{ . | upper }}
+            - name: {{ include "kumi-provision.passwordVar" (list $db .) }}
               valueFrom: {secretKeyRef: {name: {{ $spec.passwordSecret }}, key: {{ . }}}}
             {{- end }}
             {{- end }}

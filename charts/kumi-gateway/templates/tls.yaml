@@ -1,0 +1,39 @@
+{{- if .Values.tls.enabled }}
+{{- $hosts := list }}
+{{- range .Values.tls.hostnames }}{{ $hosts = append $hosts (tpl . $) }}{{ end }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ .Values.name }}-acme
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: kumi
+spec:
+  acme:
+    server: {{ .Values.tls.acme.server }}
+    {{- with .Values.tls.acme.email }}
+    email: {{ . }}
+    {{- end }}
+    privateKeySecretRef:
+      name: {{ .Values.name }}-acme-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - {name: {{ .Values.name }}, sectionName: http}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: kumi
+spec:
+  secretName: {{ .Values.tls.secretName }}
+  dnsNames:
+    {{- toYaml ($hosts | required "tls.hostnames is required") | nindent 4 }}
+  issuerRef:
+    kind: Issuer
+    name: {{ .Values.name }}-acme
+{{- end }}
