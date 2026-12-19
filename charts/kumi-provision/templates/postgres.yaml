@@ -26,7 +26,9 @@ spec:
             - |
               until pg_isready -q; do sleep 2; done
               role() {
-                [ -n "$2" ] || { echo "the password of role $1 is empty" >&2; exit 1; }
+                case "$2" in
+                  "" | *[[:space:]]* | *[[:cntrl:]]*) echo "the password of role $1 is empty or has whitespace, which Kagi's engine DSN cannot carry" >&2; exit 1 ;;
+                esac
                 psql -X -q -v ON_ERROR_STOP=1 -d postgres -v role="$1" -v pw="$2" <<'SQL'
               SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS', :'role') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
               SELECT format('ALTER ROLE %I NOSUPERUSER NOBYPASSRLS', :'role') FROM pg_roles WHERE rolname = :'role' AND (rolsuper OR rolbypassrls) \gexec
