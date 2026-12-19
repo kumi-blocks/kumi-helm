@@ -25,7 +25,7 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 
 Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`kumi-secrets` no dev, o gerenciador da nuvem do cliente no BYOC).
 
-- `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) com a senha lida por `secretKeyRef`.
+- `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) sem senha; a de cada usuário é um arquivo montado do `passwordSecret`, lido pelo serviço em `KUMI_DB_PASSWORD_DIR`.
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
 - `license`: o Secret com `license.jwt`, montado em `/etc/kumi/license`.
 - `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` de um Secret).

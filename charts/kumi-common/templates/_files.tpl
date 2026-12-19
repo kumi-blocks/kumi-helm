@@ -1,23 +1,23 @@
+{{- define "kumi.databaseUsers" -}}
+{{- $db := .root.Values.database | default dict -}}
+{{- $users := dict -}}
+{{- range $name, $spec := (.urls | default dict) -}}
+{{- $s := ternary (dict "role" $spec) $spec (kindIs "string" $spec) -}}
+{{- $_ := set $users (index ($db.roles | default dict) $s.role | required (printf "database.roles.%s is required by %s" $s.role $name)) true -}}
+{{- end -}}
+{{- keys $users | sortAlpha | toJson -}}
+{{- end -}}
+
+{{/* The URLs carry no password: kumi-store reads it from KUMI_DB_PASSWORD_DIR/<user>, a file of passwordSecret. */}}
 {{- define "kumi.databaseEnv" -}}
 {{- $db := .root.Values.database | default dict -}}
 {{- $urls := .urls | default dict -}}
 {{- if $urls -}}
-{{- $roles := dict -}}
-{{- range $name, $spec := $urls -}}
-{{- $s := ternary (dict "role" $spec) $spec (kindIs "string" $spec) -}}
-{{- $_ := set $roles $s.role (index ($db.roles | default dict) $s.role | required (printf "database.roles.%s is required by %s" $s.role $name)) -}}
-{{- end -}}
-{{- range $role, $user := $roles }}
-- name: KUMI_DB_PASSWORD_{{ upper $role }}
-  valueFrom:
-    secretKeyRef:
-      name: {{ $db.passwordSecret | required "database.passwordSecret is required" }}
-      key: {{ $user }}
-{{- end }}
+- name: KUMI_DB_PASSWORD_DIR
+  value: /etc/kumi/db
 {{- range $name, $spec := $urls }}
 {{- $s := ternary (dict "role" $spec) $spec (kindIs "string" $spec) }}
 {{- $user := index $db.roles $s.role }}
-{{- $pw := printf "$(KUMI_DB_PASSWORD_%s)" (upper $s.role) }}
 {{- $host := $db.host | required "database.host is required" }}
 {{- $port := toString ($db.port | default 5432) }}
 {{- $sslmode := $db.sslmode | default "require" }}
@@ -26,14 +26,36 @@
   {{- if eq (toString $s.format) "dsn" }}
   {{- $extra := list }}
   {{- range $k, $v := $params }}{{ $extra = append $extra (printf "%s=%s" $k (toString $v)) }}{{ end }}
-  value: {{ printf "user=%s password=%s host=%s port=%s sslmode=%s dbname=%s %s" $user $pw $host $port $sslmode $db.name (join " " $extra) | trim | quote }}
+  value: {{ printf "user=%s host=%s port=%s sslmode=%s dbname=%s %s" $user $host $port $sslmode $db.name (join " " $extra) | trim | quote }}
   {{- else }}
   {{- $query := list (printf "sslmode=%s" $sslmode) }}
   {{- range $k, $v := $params }}{{ $query = append $query (printf "%s=%s" $k (toString $v)) }}{{ end }}
-  value: {{ printf "postgres://%s:%s@%s:%s/%s?%s" $user $pw $host $port $db.name (join "&" $query) | quote }}
+  value: {{ printf "postgres://%s@%s:%s/%s?%s" $user $host $port $db.name (join "&" $query) | quote }}
   {{- end }}
 {{- end }}
 {{- end -}}
+{{- end -}}
+
+{{- define "kumi.databaseVolume" -}}
+{{- $users := include "kumi.databaseUsers" . | fromJsonArray -}}
+{{- if $users }}
+- name: db
+  secret:
+    secretName: {{ (.root.Values.database | default dict).passwordSecret | required "database.passwordSecret is required" }}
+    defaultMode: 0440
+    items:
+      {{- range $users }}
+      - {key: {{ . }}, path: {{ . }}}
+      {{- end }}
+{{- end }}
+{{- end -}}
+
+{{- define "kumi.databaseVolumeMount" -}}
+{{- if .urls }}
+- name: db
+  mountPath: /etc/kumi/db
+  readOnly: true
+{{- end }}
 {{- end -}}
 
 {{- define "kumi.mountedEnv" -}}

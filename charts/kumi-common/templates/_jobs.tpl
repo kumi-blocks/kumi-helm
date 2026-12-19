@@ -90,7 +90,8 @@ spec:
             {{- if $job.mounts }}
             {{- include "kumi.mountedEnv" $root | nindent 12 }}
             {{- end }}
-            {{- include "kumi.databaseEnv" (dict "root" $root "urls" (($job.database | default dict).urls)) | nindent 12 }}
+            {{- $urls := ($job.database | default dict).urls }}
+            {{- include "kumi.databaseEnv" (dict "root" $root "urls" $urls) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ $full }}
@@ -114,6 +115,7 @@ spec:
             {{- if $job.mounts }}
             {{- include "kumi.mountedVolumeMounts" $root | nindent 12 }}
             {{- end }}
+            {{- include "kumi.databaseVolumeMount" (dict "root" $root "urls" $urls) | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir:
@@ -121,6 +123,7 @@ spec:
         {{- if $job.mounts }}
         {{- include "kumi.mountedVolumes" $root | nindent 8 }}
         {{- end }}
+        {{- include "kumi.databaseVolume" (dict "root" $root "urls" $urls) | nindent 8 }}
 {{- end -}}
 
 {{- define "kumi.migrationsJob" -}}

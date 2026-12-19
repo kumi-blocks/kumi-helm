@@ -203,6 +203,7 @@ spec:
               readOnly: true
             {{- end }}
             {{- include "kumi.mountedVolumeMounts" $ | nindent 12 }}
+            {{- include "kumi.databaseVolumeMount" (dict "root" $ "urls" $urls) | nindent 12 }}
             {{- with $c.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -216,6 +217,7 @@ spec:
             name: {{ $full }}-files
         {{- end }}
         {{- include "kumi.mountedVolumes" $ | nindent 8 }}
+        {{- include "kumi.databaseVolume" (dict "root" $ "urls" $urls) | nindent 8 }}
         {{- with $c.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
