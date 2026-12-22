@@ -1,4 +1,4 @@
-# kumi-helm
+# Kumi Helm
 
 Charts Helm da Kumi: um por serviço e os de infra mínima de um ambiente. Serve a todos os módulos da Kumi (Kagi, Kanri, Kura, Nagare, Kiroku e Mado) e à infra de que eles dependem. Quem instala é o Argo CD do ambiente, pelo `kumi-gitops`, que lê os charts deste repositório pelo caminho no git (sem registry de charts) e aplica os values de cada ambiente.
 
