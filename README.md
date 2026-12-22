@@ -28,6 +28,7 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 - `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) sem senha; a de cada usuário é um arquivo montado do `passwordSecret`, lido pelo serviço em `KUMI_DB_PASSWORD_DIR`.
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
 - `license`: o Secret do pacote de licença, montado em `/etc/kumi/license`.
+- `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42).
 - `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` do mesmo Secret da licença).
 - `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
 - `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
@@ -40,7 +41,9 @@ O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da pla
 - `platform-kagi`: o ambiente põe `kumi-kanri-client` em `envFromSecrets`, e o Kagi cria o app na subida;
 - `platform-kanri`: o chart lê a mesma chave como `KAGI_CLIENT_SECRET`, e o ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`.
 
-Uma instalação sem o Kanri (BYOC) não cria esse Secret: o app não existe, e o Kagi recusa essa rota a todos.
+O Kagi também aceita o Kanri pela chave dele, com o mesmo app: `KAGI_SERVICES: kanri=<endereço do JWKS do Kanri>` no `config` do `platform-kagi`. Os dois modos valem juntos durante a troca.
+
+Uma instalação sem o Kanri (BYOC) não cria esse Secret nem define `KAGI_SERVICES`: o app não existe, e o Kagi recusa essa rota a todos.
 
 ## BYOC: licença e extensões
 
@@ -54,7 +57,7 @@ kubectl create secret generic kumi-license -n kumi --from-file=license.jwt --fro
 
 O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume inteiro de uma vez. Não edite nem reformate o `tenants.json`: um par que não bate mantém o último registro bom nos pods que já rodam, mas impede um pod novo de subir. Com `tenancy.feed: kafka`, a licença não pode ter esse hash.
 
-**Values.** `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`.
+**Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`.
 
 | Sem | O que muda no resto |
 |---|---|
@@ -79,7 +82,7 @@ helm template demo charts/core-kura -f charts/core-kura/ci/ci-values.yaml
 | `make deps` | `helm dependency build` nos charts que dependem do `kumi-common` |
 | `make lint` | `helm lint --strict` de cada chart, com cada `ci/*-values.yaml` dele |
 | `make render` | `helm template` de cada chart de aplicação, como o Argo CD faz |
-| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`. Precisa de `jq` e `yq` |
+| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`, e a `KUMI_INSTALLATION` de cada serviço. Precisa de `jq` e `yq` |
 | `make check` | `lint`, `render` e `test` |
 
 O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develop`, com o Helm 4.
@@ -94,3 +97,4 @@ O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develo
 - [37: Observabilidade do ambiente](https://github.com/kumi-blocks/architecture/blob/develop/adr/37-observabilidade-do-ambiente.md)
 - [39: Licença emitida e guardada pelo Kanri](https://github.com/kumi-blocks/architecture/blob/develop/adr/39-licenca-emitida-e-guardada-pelo-kanri.md)
 - [41: Nagare e Kiroku são extensões](https://github.com/kumi-blocks/architecture/blob/develop/adr/41-nagare-e-kiroku-sao-extensoes.md)
+- [42: Um padrão único de acesso](https://github.com/kumi-blocks/architecture/blob/develop/adr/42-padrao-unico-de-acesso.md)

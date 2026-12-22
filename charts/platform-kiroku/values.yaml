@@ -5,6 +5,8 @@ global:
   imagePullSecrets: []
   # DEPLOYMENT_ENV of every component.
   environment: ""
+  # KUMI_INSTALLATION of every component (ADR 42): saas, the installation Kumi operates, or byoc, the one of a customer.
+  installation: ""
   otel:
     # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
     endpoint: ""

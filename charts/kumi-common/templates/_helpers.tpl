@@ -92,6 +92,9 @@ imagePullSecrets:
 {{- with $global.environment -}}
 {{- $_ := set $env "DEPLOYMENT_ENV" . -}}
 {{- end -}}
+{{- with $global.installation -}}
+{{- $_ := set $env "KUMI_INSTALLATION" . -}}
+{{- end -}}
 {{- with ($global.otel | default dict).endpoint -}}
 {{- $_ := set $env "OTEL_EXPORTER_OTLP_ENDPOINT" . -}}
 {{- end -}}

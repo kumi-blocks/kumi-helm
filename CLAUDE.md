@@ -1,6 +1,6 @@
 # Commands
 
-- `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart with each of its `ci/*-values.yaml`, then `make test`, which asserts the license package mount (needs `jq` and `yq`).
+- `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart with each of its `ci/*-values.yaml`, then `make test`, which asserts the license package mount and `KUMI_INSTALLATION` (needs `jq` and `yq`).
 - `make deps`: rebuilds `charts/<chart>/charts/` from `kumi-common`. Run it after any change to `charts/kumi-common`, or lint and render use the old copy.
 - One chart: `helm template demo charts/<chart> -f charts/<chart>/ci/ci-values.yaml`.
 

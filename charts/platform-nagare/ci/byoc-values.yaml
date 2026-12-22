@@ -1,3 +1,5 @@
+global:
+  installation: byoc
 database:
   host: postgres
 tenancy:

@@ -21,5 +21,6 @@ render: deps
 
 test: deps
 	@tests/license-package.sh
+	@tests/installation.sh
 
 check: lint render test
