@@ -23,8 +23,8 @@ Cada entrada de `components` vira um Deployment `<chart>-<componente>` com `RUN_
 | `envFromSecrets` | Secrets lidos inteiros por `envFrom` |
 | `database.host`, `.port`, `.name`, `.sslmode`, `.passwordSecret`, `.roles`, `.urls` | `urls` mapeia variável para role (`DATABASE_URL: app`) ou para `{role, format: dsn\|url, params}`; a URL não leva senha: a chave de cada usuário do `passwordSecret` é montada em `/etc/kumi/db/<usuário>`, e `KUMI_DB_PASSWORD_DIR` aponta para ela |
 | `keys.provider`, `.secret`, `.rings`, `.ciphers` | `KEYS_PROVIDER`; no `local`, monta `<ring>.pem` em `<ring>/v1.pem` e `<cipher>` em `<cipher>/v1` |
-| `license.enabled`, `.secret`, `.deploymentId`, `.devTrustedKeys` | monta a licença e define `LICENSE_FILE` e `LICENSE_DEPLOYMENT_ID`; `devTrustedKeys` só para imagens `kumi_dev` |
-| `tenancy.feed`, `.secret` | `TENANCY_FEED`; com `file`, monta o `tenants.json` |
+| `license.enabled`, `.secret`, `.devTrustedKeys` | monta o `license.jwt` do Secret do pacote em `/etc/kumi/license` e define `LICENSE_FILE`; `devTrustedKeys` só para imagens `kumi_dev` |
+| `tenancy.feed` | `TENANCY_FEED`; com `file`, monta o `tenants.json` do mesmo Secret (`license.secret`), no mesmo volume, e define `TENANCY_FEED_FILE` |
 | `route.enabled`, `.parentRefs`, `.hostnames`, `.rules` | um HTTPRoute; cada regra é `{path, component, port}` |
 | `networkPolicy`, `serviceAccount` | como antes: NetworkPolicy de entrada e uma ServiceAccount sem token |
 

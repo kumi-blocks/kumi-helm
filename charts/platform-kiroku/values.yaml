@@ -55,12 +55,13 @@ keys:
   rings: [kiroku-checkpoint]
   ciphers: []
 
+# Kiroku checks no license (ADR 39). With tenancy.feed file, secret is the license package that holds tenants.json.
 license:
   enabled: false
+  secret: kumi-license
 
 tenancy:
   feed: kafka
-  secret: kumi-license
 
 route:
   enabled: false

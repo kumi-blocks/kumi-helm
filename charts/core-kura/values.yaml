@@ -48,16 +48,14 @@ database:
 
 keys: {}
 
-# license.jwt (and tenants.json with tenancy.feed file) from the Secret of the license package (ADR 22).
+# The Secret of the license package: license.jwt and, with tenancy.feed file, the tenants.json issued with it (ADR 39).
 license:
   enabled: true
   secret: kumi-license
-  deploymentId: ""
   devTrustedKeys: false
 
 tenancy:
   feed: kafka
-  secret: kumi-license
 
 route:
   enabled: false

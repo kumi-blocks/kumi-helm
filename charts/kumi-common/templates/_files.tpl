@@ -73,10 +73,6 @@
 {{- if $license.enabled }}
 - name: LICENSE_FILE
   value: /etc/kumi/license/license.jwt
-{{- with $license.deploymentId }}
-- name: LICENSE_DEPLOYMENT_ID
-  value: {{ . | quote }}
-{{- end }}
 {{- if $license.devTrustedKeys }}
 - name: LICENSE_DEV_TRUSTED_KEYS_FILE
   value: /etc/kumi/license/trusted_keys.json
@@ -87,11 +83,12 @@
   value: {{ . | quote }}
 {{- if eq . "file" }}
 - name: TENANCY_FEED_FILE
-  value: /etc/kumi/tenancy/tenants.json
+  value: /etc/kumi/license/tenants.json
 {{- end }}
 {{- end }}
 {{- end -}}
 
+{{/* license.jwt and tenants.json are a pair (ADR 39), so they share one volume with no subPath: the kubelet swaps both at once. */}}
 {{- define "kumi.mountedVolumes" -}}
 {{- $keys := .Values.keys | default dict -}}
 {{- $license := .Values.license | default dict -}}
@@ -109,22 +106,21 @@
       - {key: {{ . }}, path: {{ printf "%s/v1" . }}}
       {{- end }}
 {{- end }}
-{{- if $license.enabled }}
+{{- $tenantsFile := eq (toString $tenancy.feed) "file" }}
+{{- if or $license.enabled $tenantsFile }}
 - name: license
   secret:
     secretName: {{ $license.secret | default "kumi-license" }}
     items:
+      {{- if $license.enabled }}
       - {key: license.jwt, path: license.jwt}
       {{- if $license.devTrustedKeys }}
       - {key: trusted_keys.json, path: trusted_keys.json}
       {{- end }}
-{{- end }}
-{{- if eq (toString $tenancy.feed) "file" }}
-- name: tenancy
-  secret:
-    secretName: {{ $tenancy.secret | default "kumi-license" }}
-    items:
+      {{- end }}
+      {{- if $tenantsFile }}
       - {key: tenants.json, path: tenants.json}
+      {{- end }}
 {{- end }}
 {{- end -}}
 
@@ -137,14 +133,9 @@
   mountPath: {{ $keys.dir | default "/etc/kumi/keys" }}
   readOnly: true
 {{- end }}
-{{- if $license.enabled }}
+{{- if or $license.enabled (eq (toString $tenancy.feed) "file") }}
 - name: license
   mountPath: /etc/kumi/license
-  readOnly: true
-{{- end }}
-{{- if eq (toString $tenancy.feed) "file" }}
-- name: tenancy
-  mountPath: /etc/kumi/tenancy
   readOnly: true
 {{- end }}
 {{- end -}}

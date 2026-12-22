@@ -1,6 +1,6 @@
 # Commands
 
-- `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart, with its `ci/ci-values.yaml` when it has one.
+- `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart with each of its `ci/*-values.yaml`, then `make test`, which asserts the license package mount (needs `jq` and `yq`).
 - `make deps`: rebuilds `charts/<chart>/charts/` from `kumi-common`. Run it after any change to `charts/kumi-common`, or lint and render use the old copy.
 - One chart: `helm template demo charts/<chart> -f charts/<chart>/ci/ci-values.yaml`.
 
@@ -15,6 +15,7 @@
 
 # Gotchas
 
+- `license.jwt` and `tenants.json` are a pair (ADR 39): one Secret, one volume, no `subPath`.
 - Argo CD reads these charts from git at the `helmRevision` of the environment (`develop` in dev). A change reaches dev only after it merges. The local k3d environment in `kumi-gitops` reads a snapshot of the working tree instead.
 - Argo CD renders with `helm template`, so `lookup` returns nothing. Do not use it to keep state between syncs.
 - `charts/*/charts/` and `*.tgz` are gitignored. The `Chart.lock` files are committed.

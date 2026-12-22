@@ -1,0 +1,9 @@
+database:
+  host: postgres
+tenancy:
+  feed: file
+config:
+  MADO_CONTRACT_SOURCE: file
+  MADO_UPSTREAM_KANRI_URL: ""
+  MADO_UPSTREAM_NAGARE_URL: ""
+  MADO_UPSTREAM_KIROKU_URL: ""

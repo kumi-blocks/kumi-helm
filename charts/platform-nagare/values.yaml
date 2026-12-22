@@ -53,15 +53,14 @@ keys:
   rings: []
   ciphers: [nagare-webhook-secrets]
 
+# The Secret of the license package: license.jwt and, with tenancy.feed file, the tenants.json issued with it (ADR 39).
 license:
   enabled: true
   secret: kumi-license
-  deploymentId: ""
   devTrustedKeys: false
 
 tenancy:
   feed: kafka
-  secret: kumi-license
 
 route:
   enabled: false

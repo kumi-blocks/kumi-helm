@@ -1,0 +1,4 @@
+database:
+  host: postgres
+tenancy:
+  feed: file
