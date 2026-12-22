@@ -30,6 +30,7 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
 - `license`: o Secret do pacote de licença, montado em `/etc/kumi/license`.
 - `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42).
+- `global.trustedProxies`: os CIDRs dos proxies na frente dos serviços, passados a todos como `AUTH_TRUSTED_PROXIES`. A trilha registra o IP do `X-Forwarded-For` só além deles.
 - `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` do mesmo Secret da licença).
 - `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
 - `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
@@ -66,7 +67,7 @@ kubectl create secret generic kumi-license -n kumi --from-file=license.jwt --fro
 
 O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume inteiro de uma vez. Não edite nem reformate o `tenants.json`: um par que não bate mantém o último registro bom nos pods que já rodam, mas impede um pod novo de subir. Com `tenancy.feed: kafka`, a licença não pode ter esse hash.
 
-**Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`.
+**Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`. `global.trustedProxies` leva a rede do gateway do cliente e a dos pods do Mado. `AUTH_DPOP_ORIGINS` no `config` de cada serviço leva as origens por onde ele é chamado: a pública e a do seu `MADO_UPSTREAM_<SERVIÇO>_URL`, quando o Mado usa um endereço interno. Se faltar a segunda, o console não fala com o serviço.
 
 | Sem | O que muda no resto |
 |---|---|
@@ -91,7 +92,7 @@ helm template demo charts/core-kura -f charts/core-kura/ci/ci-values.yaml
 | `make deps` | `helm dependency build` nos charts que dependem do `kumi-common` |
 | `make lint` | `helm lint --strict` de cada chart, com cada `ci/*-values.yaml` dele |
 | `make render` | `helm template` de cada chart de aplicação, como o Argo CD faz |
-| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`, e a `KUMI_INSTALLATION` de cada serviço. Precisa de `jq` e `yq` |
+| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`, e a `KUMI_INSTALLATION` e a `AUTH_TRUSTED_PROXIES` de cada serviço. Precisa de `jq` e `yq` |
 | `make check` | `lint`, `render` e `test` |
 
 O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develop`, com o Helm 4.

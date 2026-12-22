@@ -18,6 +18,7 @@ Cada entrada de `components` vira um Deployment `<chart>-<componente>` com `RUN_
 |---|---|
 | `global.imageRegistry`, `global.imageTag`, `global.imagePullSecrets` | registry, tag padrão e pull secrets de todos os serviços |
 | `global.environment`, `global.otel.endpoint` | `DEPLOYMENT_ENV` e `OTEL_EXPORTER_OTLP_ENDPOINT` |
+| `global.installation`, `global.trustedProxies` | `KUMI_INSTALLATION` e `AUTH_TRUSTED_PROXIES` |
 | `image.repository`, `image.tag`, `image.digest` | a imagem; a tag padrão é `global.imageTag`, depois o `appVersion` |
 | `config` | variáveis num ConfigMap por componente; cada valor passa por `tpl` |
 | `envFromSecrets` | Secrets lidos inteiros por `envFrom` |
