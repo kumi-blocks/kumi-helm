@@ -63,11 +63,11 @@ componentDefaults:
   resources:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 500m, memory: 128Mi}
-  # The client secret of the platform admin app in Kagi.
+  # The client secret of the Kanri's own app in Kagi (<platform tenant>.kanri), which Kagi creates from the same Secret.
   env:
     - name: KAGI_CLIENT_SECRET
       valueFrom:
-        secretKeyRef: {name: kumi-platform-admin, key: KAGI_PLATFORM_ADMIN_SECRET}
+        secretKeyRef: {name: kumi-kanri-client, key: KAGI_KANRI_SECRET}
 
 components:
   server:

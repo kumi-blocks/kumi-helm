@@ -33,6 +33,15 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 - `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
 - `config`: variáveis do serviço; aceitam template (`{{ .Values.global.domain }}`).
 
+### Credencial do Kanri no Kagi
+
+O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da plataforma>.kanri`. O segredo dele é a chave `KAGI_KANRI_SECRET` do Secret `kumi-kanri-client`, um só para os dois lados:
+
+- `platform-kagi`: o ambiente põe `kumi-kanri-client` em `envFromSecrets`, e o Kagi cria o app na subida;
+- `platform-kanri`: o chart lê a mesma chave como `KAGI_CLIENT_SECRET`, e o ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`.
+
+Uma instalação sem o Kanri (BYOC) não cria esse Secret: o app não existe, e o Kagi recusa essa rota a todos.
+
 ## BYOC: licença e extensões
 
 O cliente instala o Kagi, o Kura e o Mado, sem o Kanri. O Nagare e o Kiroku são extensões: vêm com qualquer produto, e a chave é instalar ou não o chart (ADR 41). Nenhum chart depende do outro.

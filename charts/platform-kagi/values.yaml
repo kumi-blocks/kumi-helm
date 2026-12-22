@@ -33,7 +33,8 @@ config:
   KEYS_CIPHER_KEY: kagi-cipher
 secretEnv: {}
 existingSecret: ""
-# Secrets whose keys are env vars: KAGI_PLATFORM_ADMIN_SECRET, KAGI_BOOTSTRAP_ADMIN_PASSWORD and the storage keys.
+# Secrets whose keys are env vars: KAGI_PLATFORM_ADMIN_SECRET, KAGI_BOOTSTRAP_ADMIN_PASSWORD, the storage keys and, only
+# where the Kanri runs, KAGI_KANRI_SECRET of kumi-kanri-client, the Secret the platform-kanri chart reads too.
 envFromSecrets: []
 files: {}
 
