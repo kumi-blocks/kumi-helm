@@ -29,23 +29,27 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 - `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) sem senha; a de cada usuário é um arquivo montado do `passwordSecret`, lido pelo serviço em `KUMI_DB_PASSWORD_DIR`.
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
 - `license`: o Secret do pacote de licença, montado em `/etc/kumi/license`.
-- `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42). O Kagi não sobe sem ele: todo ambiente define o seu.
+- `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42). O Kagi e o Kanri não sobem sem ele: todo ambiente define o seu.
 - `global.trustedProxies`: os CIDRs dos proxies na frente dos serviços, passados a todos como `AUTH_TRUSTED_PROXIES`. A trilha registra o IP do `X-Forwarded-For` só além deles.
 - `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` do mesmo Secret da licença).
 - `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
 - `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
 - `config`: variáveis do serviço; aceitam template (`{{ .Values.global.domain }}`).
 
-### Credencial do Kanri no Kagi
+### Chave do Kanri no Kagi
 
-O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da plataforma>.kanri`. O segredo dele é a chave `KAGI_KANRI_SECRET` do Secret `kumi-kanri-client`, um só para os dois lados:
+O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da plataforma>.kanri`. O Kanri prova quem é com a própria chave, sem segredo partilhado (ADR 42, seção 3):
 
-- `platform-kagi`: o ambiente põe `kumi-kanri-client` em `envFromSecrets`, e o Kagi cria o app na subida;
-- `platform-kanri`: o chart lê a mesma chave como `KAGI_CLIENT_SECRET`, e o ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`.
+- `platform-kanri`: o anel `kanri-client` do bloco `keys` assina. No `local`, é a chave `kanri-client.pem` (EC P-256) do Secret `kanri-keys`. O ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`;
+- `platform-kagi`: o ambiente define `KAGI_SERVICES: kanri=http://<serviço do Kanri>.<namespace>.svc.cluster.local:8080/.well-known/jwks.json`, de onde o Kagi lê a parte pública. Também vale um `https`.
 
-O Kagi também aceita o Kanri pela chave dele, com o mesmo app: `KAGI_SERVICES: kanri=<endereço do JWKS do Kanri>` no `config` do `platform-kagi`. Os dois modos valem juntos durante a troca. O endereço, como o `KAGI_CONSOLE_JWKS_URI`, é o do Service do cluster por `http` (`<serviço>.<namespace>.svc.cluster.local`) ou um `https`.
+O JWKS só responde dentro do cluster: a rota pública do Kanri leva apenas `/kanri`. Com `networkPolicy.enabled`, a do Kanri precisa aceitar os pods do Kagi.
 
-Uma instalação sem o Kanri (BYOC) não cria esse Secret nem define `KAGI_SERVICES`: o app não existe, e com `global.installation: byoc` a rota também não.
+Nenhum dos dois precisa do outro para subir. Num ambiente que já existe, atualize o Kagi antes do Kanri: até lá, os tenants novos ficam em `provisioning` e o Kanri tenta de novo sozinho.
+
+**Troca da chave.** Só o Kanri muda. Com o Vault, crie uma versão nova do anel: ela sai no JWKS na hora e assina 5 minutos depois. No `local`, troque o valor de `kanri-client.pem` e reinicie o Kanri: ele tenta de novo até o Kagi ler a chave nova, em cerca de um minuto.
+
+Uma instalação sem o Kanri (BYOC) não define `KAGI_SERVICES`: o app não existe, e com `global.installation: byoc` a rota também não.
 
 ### Emails do console
 

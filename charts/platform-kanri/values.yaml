@@ -6,6 +6,7 @@ global:
   # DEPLOYMENT_ENV of every component.
   environment: ""
   # KUMI_INSTALLATION of every component (ADR 42): saas, the installation Kumi operates, or byoc, the one of a customer.
+  # Required: the Kanri does not start without it.
   installation: ""
   # AUTH_TRUSTED_PROXIES of every component: the CIDRs of the proxies in front of it, separated by commas, past which
   # X-Forwarded-For names the caller in the audit trail.
@@ -46,7 +47,15 @@ database:
   urls:
     DATABASE_URL: owner
 
-keys: {}
+# The key the Kanri signs in to Kagi with, as the app <platform tenant>.kanri. Kagi reads the public part in the cluster,
+# at /.well-known/jwks.json of the server's Service, which the route leaves out.
+keys:
+  provider: local
+  secret: kanri-keys
+  dir: /etc/kumi/keys
+  rings: [kanri-client]
+  ciphers: []
+
 license:
   enabled: false
 tenancy: {}
@@ -68,11 +77,6 @@ componentDefaults:
   resources:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 500m, memory: 128Mi}
-  # The client secret of the Kanri's own app in Kagi (<platform tenant>.kanri), which Kagi creates from the same Secret.
-  env:
-    - name: KAGI_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef: {name: kumi-kanri-client, key: KAGI_KANRI_SECRET}
 
 components:
   server:
