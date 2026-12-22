@@ -1,3 +1,8 @@
+# This file
+
+Only commands, conventions and traps that the code does not show. What a component does, and why, goes in the README or
+in an ADR, never here. A new line here must name something an agent would get wrong without it.
+
 # Commands
 
 - `make check`: what CI runs. `helm lint --strict` plus `helm template` of every chart with each of its `ci/*-values.yaml`, then `make test`, which asserts the license package mount, `KUMI_INSTALLATION` and `AUTH_TRUSTED_PROXIES` (needs `jq` and `yq`).
