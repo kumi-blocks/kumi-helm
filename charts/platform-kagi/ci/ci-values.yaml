@@ -1,2 +1,4 @@
+global:
+  installation: saas
 database:
   host: postgres

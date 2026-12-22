@@ -29,7 +29,7 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 - `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) sem senha; a de cada usuário é um arquivo montado do `passwordSecret`, lido pelo serviço em `KUMI_DB_PASSWORD_DIR`.
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
 - `license`: o Secret do pacote de licença, montado em `/etc/kumi/license`.
-- `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42).
+- `global.installation`: `saas` (a instalação que a Kumi opera) ou `byoc` (a de um cliente), passado a todos os serviços como `KUMI_INSTALLATION` (ADR 42). O Kagi não sobe sem ele: todo ambiente define o seu.
 - `global.trustedProxies`: os CIDRs dos proxies na frente dos serviços, passados a todos como `AUTH_TRUSTED_PROXIES`. A trilha registra o IP do `X-Forwarded-For` só além deles.
 - `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` do mesmo Secret da licença).
 - `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
@@ -45,7 +45,7 @@ O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da pla
 
 O Kagi também aceita o Kanri pela chave dele, com o mesmo app: `KAGI_SERVICES: kanri=<endereço do JWKS do Kanri>` no `config` do `platform-kagi`. Os dois modos valem juntos durante a troca. O endereço, como o `KAGI_CONSOLE_JWKS_URI`, é o do Service do cluster por `http` (`<serviço>.<namespace>.svc.cluster.local`) ou um `https`.
 
-Uma instalação sem o Kanri (BYOC) não cria esse Secret nem define `KAGI_SERVICES`: o app não existe, e o Kagi recusa essa rota a todos.
+Uma instalação sem o Kanri (BYOC) não cria esse Secret nem define `KAGI_SERVICES`: o app não existe, e com `global.installation: byoc` a rota também não.
 
 ### Emails do console
 
