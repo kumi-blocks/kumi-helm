@@ -27,11 +27,32 @@ Os values de um serviço só nomeiam Secrets; quem os preenche é o ambiente (`k
 
 - `database`: host, banco, `passwordSecret` e os roles; `urls` monta cada variável de conexão (URL ou DSN) sem senha; a de cada usuário é um arquivo montado do `passwordSecret`, lido pelo serviço em `KUMI_DB_PASSWORD_DIR`.
 - `keys`: o provedor do `kumi-keys` e, no `local`, o Secret com os anéis e as chaves de cifra, montado em `/etc/kumi/keys`.
-- `license`: o Secret com `license.jwt`, montado em `/etc/kumi/license`.
-- `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` de um Secret).
+- `license`: o Secret do pacote de licença, montado em `/etc/kumi/license`.
+- `tenancy`: `kafka` (SaaS, com o Kanri) ou `file` (BYOC, com o `tenants.json` do mesmo Secret da licença).
 - `envFromSecrets`: Secrets lidos inteiros por `envFrom`.
 - `route`: um HTTPRoute no Gateway, com os hostnames e os caminhos.
 - `config`: variáveis do serviço; aceitam template (`{{ .Values.global.domain }}`).
+
+## BYOC: licença e extensões
+
+O cliente instala o Kagi, o Kura e o Mado, sem o Kanri. O Nagare e o Kiroku são extensões: vêm com qualquer produto, e a chave é instalar ou não o chart (ADR 41). Nenhum chart depende do outro.
+
+**Pacote de licença.** O zip que o Kanri entrega tem `license.jwt` e `tenants.json`, e a licença leva o hash dos bytes exatos do `tenants.json` (ADR 39). Os dois vão num Secret só, trocado num `apply` só:
+
+```sh
+kubectl create secret generic kumi-license -n kumi --from-file=license.jwt --from-file=tenants.json --dry-run=client -o yaml | kubectl apply -f -
+```
+
+O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume inteiro de uma vez. Não edite nem reformate o `tenants.json`: um par que não bate mantém o último registro bom nos pods que já rodam, mas impede um pod novo de subir. Com `tenancy.feed: kafka`, a licença não pode ter esse hash.
+
+**Values.** `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`.
+
+| Sem | O que muda no resto |
+|---|---|
+| Nagare | `MADO_UPSTREAM_NAGARE_URL` vazia. O banco e os tópicos do Nagare saem do `kumi-provision` |
+| Kiroku | `AUDIT_ACCESS_READS: "off"` em todos os serviços e `MADO_UPSTREAM_KIROKU_URL` vazia. Com `kiroku`, o `/readyz` de cada serviço espera o tópico `kiroku.settings.v1`, que pode não existir. O banco, os buckets e os tópicos do Kiroku saem da provisão |
+
+Escreva `"off"` com aspas: sem elas o YAML lê `false`, e o serviço recusa o valor. O HTTPRoute e a NetworkPolicy de cada serviço vêm no chart dele, então não sobra rota nem regra de uma extensão que não foi instalada. Exemplos em `charts/<chart>/ci/byoc-values.yaml`.
 
 ## Rodar
 
@@ -47,9 +68,10 @@ helm template demo charts/core-kura -f charts/core-kura/ci/ci-values.yaml
 | Alvo | O que faz |
 |---|---|
 | `make deps` | `helm dependency build` nos charts que dependem do `kumi-common` |
-| `make lint` | `helm lint --strict` de cada chart, com o seu `ci/ci-values.yaml` quando ele existe |
+| `make lint` | `helm lint --strict` de cada chart, com cada `ci/*-values.yaml` dele |
 | `make render` | `helm template` de cada chart de aplicação, como o Argo CD faz |
-| `make check` | `lint` e `render` |
+| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`. Precisa de `jq` e `yq` |
+| `make check` | `lint`, `render` e `test` |
 
 O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develop`, com o Helm 4.
 
@@ -61,3 +83,5 @@ O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develo
 - [35: Segredos do ambiente](https://github.com/kumi-blocks/architecture/blob/develop/adr/35-segredos-do-ambiente.md)
 - [36: Postgres do ambiente](https://github.com/kumi-blocks/architecture/blob/develop/adr/36-postgres-do-ambiente.md)
 - [37: Observabilidade do ambiente](https://github.com/kumi-blocks/architecture/blob/develop/adr/37-observabilidade-do-ambiente.md)
+- [39: Licença emitida e guardada pelo Kanri](https://github.com/kumi-blocks/architecture/blob/develop/adr/39-licenca-emitida-e-guardada-pelo-kanri.md)
+- [41: Nagare e Kiroku são extensões](https://github.com/kumi-blocks/architecture/blob/develop/adr/41-nagare-e-kiroku-sao-extensoes.md)
