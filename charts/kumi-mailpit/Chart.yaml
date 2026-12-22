@@ -1,0 +1,13 @@
+apiVersion: v2
+name: kumi-mailpit
+description: "Test mail server for dev and local clusters (Mailpit): takes every message Kagi sends and delivers none. Not for an installation with real people: there Kagi sends through a real SMTP server."
+type: application
+version: 0.1.0
+appVersion: "v1.35.1"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/kumi-helm
+  - https://github.com/axllent/mailpit
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks

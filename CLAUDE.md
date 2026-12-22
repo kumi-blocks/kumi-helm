@@ -8,7 +8,7 @@
 
 - A service chart holds one template, `templates/kumi.yaml` with `{{ include "kumi.all" . }}`. New Kubernetes objects for services go in `charts/kumi-common/templates`, never in a service chart.
 - Each service chart depends on `kumi-common` by `file://../kumi-common`. When you bump the `kumi-common` version, update the dependency in every service `Chart.yaml` and refresh its `Chart.lock` with `helm dependency update`.
-- The service charts and `kumi-gateway`, `kumi-objectstore`, `kumi-provision` and `kumi-secrets` have a `ci/ci-values.yaml`. `kumi-lgtm` and `kumi-postgres` have none, so `make check` checks them on their defaults. A new chart should get one.
+- The service charts and `kumi-gateway`, `kumi-mailpit`, `kumi-objectstore`, `kumi-provision` and `kumi-secrets` have a `ci/ci-values.yaml`. `kumi-lgtm` and `kumi-postgres` have none, so `make check` checks them on their defaults. A new chart should get one.
 - Values name Secrets, never hold secret values. The environment fills them: `kumi-secrets` in dev, the customer's cloud in BYOC (ADR 35).
 - `kumi-secrets` generates a Secret only when it is missing and never rewrites a generated one. `kumi-provision` runs idempotent SQL and topic creation. Keep both safe to rerun on every sync.
 - Docs and READMEs are in Portuguese.

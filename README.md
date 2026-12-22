@@ -20,6 +20,7 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 | `kumi-objectstore` | SeaweedFS num pod, S3 com object lock, SSE-S3 e lifecycle; cria os buckets e um usuário por serviço |
 | `kumi-gateway` | GatewayClass, EnvoyProxy e o Gateway onde os HTTPRoute dos serviços se ligam |
 | `kumi-lgtm` | `grafana/otel-lgtm` num pod, o destino de observabilidade do dev (ADR 37) |
+| `kumi-mailpit` | Mailpit num pod, o servidor de email de teste do dev e do local: recebe tudo o que o Kagi manda e não entrega nada |
 
 ## Configuração: como um serviço recebe o ambiente
 
@@ -41,9 +42,17 @@ O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da pla
 - `platform-kagi`: o ambiente põe `kumi-kanri-client` em `envFromSecrets`, e o Kagi cria o app na subida;
 - `platform-kanri`: o chart lê a mesma chave como `KAGI_CLIENT_SECRET`, e o ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`.
 
-O Kagi também aceita o Kanri pela chave dele, com o mesmo app: `KAGI_SERVICES: kanri=<endereço do JWKS do Kanri>` no `config` do `platform-kagi`. Os dois modos valem juntos durante a troca.
+O Kagi também aceita o Kanri pela chave dele, com o mesmo app: `KAGI_SERVICES: kanri=<endereço do JWKS do Kanri>` no `config` do `platform-kagi`. Os dois modos valem juntos durante a troca. O endereço, como o `KAGI_CONSOLE_JWKS_URI`, é o do Service do cluster por `http` (`<serviço>.<namespace>.svc.cluster.local`) ou um `https`.
 
 Uma instalação sem o Kanri (BYOC) não cria esse Secret nem define `KAGI_SERVICES`: o app não existe, e o Kagi recusa essa rota a todos.
+
+### Emails do console
+
+O Kagi manda por email o link de recuperação de senha e o convite do primeiro admin de um cliente (ADR 42). O ambiente escolhe o remetente no `config` do `platform-kagi`:
+
+- `KAGI_PASSWORD_RESET_EMAIL: env`: o servidor SMTP de `KAGI_PASSWORD_RESET_SMTP_HOST`, `KAGI_PASSWORD_RESET_SMTP_PORT` e `KAGI_PASSWORD_RESET_FROM_ADDRESS`, com usuário e senha num Secret de `envFromSecrets`. É o único que vale com `global.installation: saas`;
+- `KAGI_PASSWORD_RESET_EMAIL: platform`: o provedor que o cliente configura no tenant da plataforma, no BYOC;
+- `off`, o padrão: não há recuperação de senha, e o Kagi recusa o convite com um erro que diz isso.
 
 ## BYOC: licença e extensões
 

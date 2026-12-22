@@ -24,7 +24,7 @@ serviceAccount:
   annotations: {}
 
 # app.conf keys of the engine are read from env vars of the same name. Only where the Kanri runs, KAGI_SERVICES has the
-# address of its public keys: kanri=https://<host>/.well-known/jwks.json.
+# address of its public keys: kanri=http://<service>.<namespace>.svc.cluster.local:8080/.well-known/jwks.json, or https.
 config:
   runmode: prod
   driverName: postgres

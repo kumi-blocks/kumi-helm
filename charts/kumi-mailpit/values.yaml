@@ -1,0 +1,9 @@
+image: {repository: axllent/mailpit, tag: v1.35.1}
+
+# The messages are kept for the life of the pod, and the oldest ones leave above this count. The page that reads them has
+# no login, so it gets no route: kubectl port-forward svc/kumi-mailpit 8025.
+maxMessages: 500
+
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {cpu: 200m, memory: 128Mi}
