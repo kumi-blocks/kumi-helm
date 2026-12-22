@@ -40,7 +40,9 @@ config:
   KEYS_CIPHER_KEY: kagi-cipher
 secretEnv: {}
 existingSecret: ""
-# Secrets whose keys are env vars: KAGI_PLATFORM_ADMIN_SECRET, KAGI_BOOTSTRAP_ADMIN_PASSWORD and the storage keys.
+# Secrets whose keys are env vars: KAGI_BOOTSTRAP_ADMIN_PASSWORD, KAGI_BOOTSTRAP_SECOND_OPERATOR_PASSWORD and the storage
+# keys. The USERNAME and EMAIL of both operators go in config. Production needs two operators: KAGI_SECOND_OPERATOR=off is
+# refused unless global.environment is dev or local.
 envFromSecrets: []
 files: {}
 
