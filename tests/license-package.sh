@@ -36,7 +36,7 @@ license=LICENSE_FILE=/etc/kumi/license/license.jwt
 dev=LICENSE_DEV_TRUSTED_KEYS_FILE=/etc/kumi/license/trusted_keys.json
 kafka=TENANCY_FEED=kafka
 file="TENANCY_FEED=file TENANCY_FEED_FILE=/etc/kumi/license/tenants.json"
-for chart in core-kura platform-nagare; do
+for chart in core-kura core-mamori platform-nagare; do
   check "$chart, kafka" "$license $kafka" "license.jwt" "$chart" ci
   check "$chart, file" "$license $file" "license.jwt tenants.json" "$chart" byoc
   check "$chart, development keys" "$license $dev $kafka" "license.jwt trusted_keys.json" "$chart" ci --set license.devTrustedKeys=true

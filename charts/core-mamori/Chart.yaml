@@ -1,0 +1,16 @@
+apiVersion: v2
+name: core-mamori
+description: "Mamori, the Kumi transaction control: the policies and decisions API and the relay, expiry and cleanup workers."
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/kumi-blocks/kumi-helm
+sources:
+  - https://github.com/kumi-blocks/mamori
+maintainers:
+  - name: kumi-blocks
+    url: https://github.com/kumi-blocks
+dependencies:
+  - name: kumi-common
+    version: 0.2.0
+    repository: file://../kumi-common

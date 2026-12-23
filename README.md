@@ -1,6 +1,6 @@
 # Kumi Helm
 
-Charts Helm da Kumi: um por serviço e os de infra mínima de um ambiente. Serve a todos os módulos da Kumi (Kagi, Kanri, Kura, Nagare, Kiroku e Mado) e à infra de que eles dependem. Quem instala é o Argo CD do ambiente, pelo `kumi-gitops`, que lê os charts deste repositório pelo caminho no git (sem registry de charts) e aplica os values de cada ambiente.
+Charts Helm da Kumi: um por serviço e os de infra mínima de um ambiente. Serve a todos os módulos da Kumi (Kagi, Kanri, Kura, Mamori, Nagare, Kiroku e Mado) e à infra de que eles dependem. Quem instala é o Argo CD do ambiente, pelo `kumi-gitops`, que lê os charts deste repositório pelo caminho no git (sem registry de charts) e aplica os values de cada ambiente.
 
 ## Objetivo
 
@@ -13,7 +13,7 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 | Chart | O que é |
 |---|---|
 | `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, NetworkPolicy, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
-| `platform-kagi`, `platform-kanri`, `core-kura`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
+| `platform-kagi`, `platform-kanri`, `core-kura`, `core-mamori`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
 | `kumi-secrets` | os Secrets do ambiente: gera no cluster o que falta (senhas, chaves EC P-256, chaves AES) e nunca muda o que existe (ADR 35) |
 | `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36) |
 | `kumi-provision` | Jobs idempotentes: roles, bancos e schemas no Postgres, e os tópicos no Kafka (ADR 36) |
@@ -61,7 +61,7 @@ O Kagi manda por email o link de recuperação de senha e o convite do primeiro 
 
 ## BYOC: licença e extensões
 
-O cliente instala o Kagi, o Kura e o Mado, sem o Kanri. O Nagare e o Kiroku são extensões: vêm com qualquer produto, e a chave é instalar ou não o chart (ADR 41). Nenhum chart depende do outro.
+O cliente instala o Kagi, o Mado e os produtos que contratou (Kura, Mamori ou os dois), sem o Kanri. O Nagare e o Kiroku são extensões: vêm com qualquer produto, e a chave é instalar ou não o chart (ADR 41). Nenhum chart depende do outro.
 
 **Pacote de licença.** O zip que o Kanri entrega tem `license.jwt` e `tenants.json`, e a licença leva o hash dos bytes exatos do `tenants.json` (ADR 39). Os dois vão num Secret só, trocado num `apply` só:
 
@@ -71,9 +71,9 @@ kubectl create secret generic kumi-license -n kumi --from-file=license.jwt --fro
 
 O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume inteiro de uma vez. Não edite nem reformate o `tenants.json`: um par que não bate mantém o último registro bom nos pods que já rodam, mas impede um pod novo de subir. Com `tenancy.feed: kafka`, a licença não pode ter esse hash.
 
-**Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`. `global.trustedProxies` leva a rede do gateway do cliente e a dos pods do Mado. `AUTH_DPOP_ORIGINS` no `config` de cada serviço leva as origens por onde ele é chamado: a pública e a do seu `MADO_UPSTREAM_<SERVIÇO>_URL`, quando o Mado usa um endereço interno. Se faltar a segunda, o console não fala com o serviço.
+**Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Mamori, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`. `global.trustedProxies` leva a rede do gateway do cliente e a dos pods do Mado. `AUTH_DPOP_ORIGINS` no `config` de cada serviço leva as origens por onde ele é chamado: a pública e a do seu `MADO_UPSTREAM_<SERVIÇO>_URL`, quando o Mado usa um endereço interno. Se faltar a segunda, o console não fala com o serviço.
 
-**Tópicos do Kagi.** Os tópicos `kagi.access.v1` e `kagi.key.v1` precisam existir no Kafka de `KAFKA_BROKERS` antes dos serviços, com `cleanup.policy: delete` e retenção acima de `20m`. O `kumi-provision` os cria quando estão em `kafka.topics`; sem ele, crie os dois antes do primeiro `helm install`. A API do Kagi, do Kura, do Kanri, do Nagare e do Kiroku só fica pronta depois de ler o `kagi.access.v1`. Um tópico vazio basta, e nenhum passo da criação dele depende do Kagi: sem o tópico ou sem o broker, o pod fica `0/1`, a verificação do `/readyz` cita o tópico e o log repete um aviso com o erro do broker. `AUTH_REVOCATION_BROKERS` e `AUTH_REVOCATION_TOPIC` no `config` do serviço apontam para outro lugar.
+**Tópicos do Kagi.** Os tópicos `kagi.access.v1` e `kagi.key.v1` precisam existir no Kafka de `KAFKA_BROKERS` antes dos serviços, com `cleanup.policy: delete` e retenção acima de `20m`. O `kumi-provision` os cria quando estão em `kafka.topics`; sem ele, crie os dois antes do primeiro `helm install`. A API do Kagi, do Kura, do Mamori, do Kanri, do Nagare e do Kiroku só fica pronta depois de ler o `kagi.access.v1`. Um tópico vazio basta, e nenhum passo da criação dele depende do Kagi: sem o tópico ou sem o broker, o pod fica `0/1`, a verificação do `/readyz` cita o tópico e o log repete um aviso com o erro do broker. `AUTH_REVOCATION_BROKERS` e `AUTH_REVOCATION_TOPIC` no `config` do serviço apontam para outro lugar.
 
 | Sem | O que muda no resto |
 |---|---|

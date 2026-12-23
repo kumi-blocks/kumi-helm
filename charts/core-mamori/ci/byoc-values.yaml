@@ -1,0 +1,8 @@
+global:
+  installation: byoc
+database:
+  host: postgres
+tenancy:
+  feed: file
+config:
+  AUDIT_ACCESS_READS: "off"

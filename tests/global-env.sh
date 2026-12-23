@@ -20,7 +20,7 @@ check() {
   fi
 }
 
-for chart in core-kura platform-kagi platform-kanri platform-kiroku platform-mado platform-nagare; do
+for chart in core-kura core-mamori platform-kagi platform-kanri platform-kiroku platform-mado platform-nagare; do
   check KUMI_INSTALLATION "" "$chart"
   check KUMI_INSTALLATION saas "$chart" --set global.installation=saas
   check AUTH_TRUSTED_PROXIES "" "$chart"

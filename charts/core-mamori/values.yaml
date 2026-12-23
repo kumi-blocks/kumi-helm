@@ -1,0 +1,96 @@
+nameOverride: ""
+
+global:
+  imageRegistry: ghcr.io/kumi-blocks
+  imagePullSecrets: []
+  # DEPLOYMENT_ENV of every component.
+  environment: ""
+  # KUMI_INSTALLATION of every component (ADR 42): saas, the installation Kumi operates, or byoc, the one of a customer.
+  installation: ""
+  # AUTH_TRUSTED_PROXIES of every component: the CIDRs of the proxies in front of it, separated by commas, past which
+  # X-Forwarded-For names the caller in the audit trail.
+  trustedProxies: ""
+  otel:
+    # OTEL_EXPORTER_OTLP_ENDPOINT of every component, the base URL of an OTLP/HTTP collector.
+    endpoint: ""
+
+image:
+  repository: mamori
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+config:
+  AUTH_AUDIENCE: mamori
+  DATABASE_SCHEMA: mamori
+  DATABASE_APP_ROLE: mamori_app
+  DATABASE_JOBS_ROLE: mamori_jobs
+secretEnv: {}
+existingSecret: ""
+envFromSecrets: []
+files: {}
+
+database:
+  host: ""
+  port: 5432
+  name: mamori
+  sslmode: require
+  passwordSecret: mamori-db
+  roles:
+    owner: mamori_owner
+    app: mamori_app
+    jobs: mamori_jobs
+  urls:
+    DATABASE_URL: app
+    MAMORI_JOBS_DATABASE_URL: jobs
+
+keys: {}
+
+# The Secret of the license package: license.jwt and, with tenancy.feed file, the tenants.json issued with it (ADR 39).
+license:
+  enabled: true
+  secret: kumi-license
+  devTrustedKeys: false
+
+tenancy:
+  feed: kafka
+
+route:
+  enabled: false
+  parentRefs: []
+  hostnames: []
+  rules:
+    - {path: /mamori, component: server}
+
+networkPolicy:
+  enabled: false
+  from: []
+  probeCIDRs: []
+
+componentDefaults:
+  replicas: 1
+  resources:
+    requests: {cpu: 20m, memory: 48Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+components:
+  server:
+    runMode: all
+    config:
+      MAMORI_WORKERS: relay,expiry,cleanup
+
+migrations:
+  enabled: true
+  database:
+    urls:
+      DATABASE_URL: app
+      DATABASE_MIGRATION_URL: owner
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 500m, memory: 128Mi}
