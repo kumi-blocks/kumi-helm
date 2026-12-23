@@ -1,6 +1,6 @@
 apiVersion: v2
 name: core-mamori
-description: "Mamori, the Kumi transaction control: the policies and decisions API and the relay, expiry and cleanup workers."
+description: "Mamori, the Kumi transaction control: the policies and decisions API and the relay, expiry, cleanup and simulation workers."
 type: application
 version: 0.1.0
 appVersion: "0.1.0"

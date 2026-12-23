@@ -83,7 +83,7 @@ components:
   server:
     runMode: all
     config:
-      MAMORI_WORKERS: relay,expiry,cleanup
+      MAMORI_WORKERS: relay,expiry,cleanup,simulation
 
 migrations:
   enabled: true
