@@ -1,0 +1,31 @@
+{{- $cluster := include "kumi-postgres.cluster" . }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $cluster }}-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+  annotations:
+    # Stays with its cluster while a restored one is being checked.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: {{ $cluster }}-server
+  # The operator reloads the server when this Secret changes.
+  secretTemplate:
+    labels: {cnpg.io/reload: ""}
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256}
+  usages: [server auth]
+  dnsNames:
+    {{- range $service := list "rw" "r" "ro" }}
+    {{- $name := printf "%s-%s" $cluster $service }}
+    - {{ $name }}
+    - {{ $name }}.{{ $.Release.Namespace }}
+    - {{ $name }}.{{ $.Release.Namespace }}.svc
+    - {{ $name }}.{{ $.Release.Namespace }}.svc.cluster.local
+    {{- end }}
+  issuerRef:
+    {{- toYaml .Values.tls.issuerRef | nindent 4 }}

@@ -1,0 +1,24 @@
+images:
+  kubectl: {repository: alpine/k8s, tag: 1.33.7}
+
+# The ClusterIssuer that signs the certificates of the services. Its keys stay in the namespace of cert-manager, where
+# this chart is installed. A customer with an issuer of its own does not install this chart: it creates the ConfigMap
+# bundle.name with the certificates to trust, and names its issuer in the charts that ask for a certificate.
+issuer: kumi-ca
+
+# Every authority here is trusted; only the active one signs. To replace one, without a moment in which somebody refuses
+# a certificate: add the new version and restart the pods; make it active and renew the certificates; take the old one
+# out and restart the pods again.
+versions: [v1]
+active: v1
+# Ten years.
+duration: 87600h
+
+bundle:
+  name: kumi-ca-bundle
+  # The namespaces that get the ConfigMap, under the key ca.crt.
+  namespaces: [kumi, kumi-observability]
+
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {cpu: 200m, memory: 128Mi}

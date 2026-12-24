@@ -35,7 +35,13 @@ spec:
   resources:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  # Both ends insist on TLS (ADR 47): the clients check this certificate, and the server refuses one that asks for none.
+  certificates:
+    serverTLSSecret: {{ include "kumi-postgres.cluster" . }}-server
+    serverCASecret: {{ include "kumi-postgres.cluster" . }}-server
   postgresql:
+    pg_hba:
+      - hostnossl all all all reject
     parameters:
       {{- range $k, $v := .Values.parameters }}
       {{ $k }}: {{ $v | toString | quote }}

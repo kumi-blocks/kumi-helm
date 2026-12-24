@@ -2,7 +2,7 @@ apiVersion: v2
 name: kumi-common
 description: Shared templates for the Kumi block charts (deployments by RUN_MODE, services, config, jobs, policies).
 type: library
-version: 0.2.0
+version: 0.3.0
 home: https://github.com/kumi-blocks/kumi-helm
 sources:
   - https://github.com/kumi-blocks/kumi-helm

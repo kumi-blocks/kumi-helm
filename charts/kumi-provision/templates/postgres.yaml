@@ -72,7 +72,8 @@ spec:
           env:
             - {name: PGHOST, value: {{ $pg.host | required "postgres.host is required" | quote }}}
             - {name: PGPORT, value: {{ $pg.port | toString | quote }}}
-            - {name: PGSSLMODE, value: {{ $pg.sslmode | quote }}}
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLROOTCERT, value: {{ ternary "/etc/kumi/ca/ca.crt" "system" (not (empty $pg.ca.configMap)) }}}
             - {name: PGCONNECT_TIMEOUT, value: "5"}
             - name: PGUSER
               valueFrom: {secretKeyRef: {name: {{ $pg.adminSecret }}, key: username}}
@@ -85,7 +86,14 @@ spec:
             {{- end }}
             {{- end }}
           {{- include "kumi-provision.container" . | nindent 10 }}
+            {{- if $pg.ca.configMap }}
+            - {name: db-ca, mountPath: /etc/kumi/ca, readOnly: true}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 16Mi}
+        {{- with $pg.ca.configMap }}
+        - name: db-ca
+          configMap: {name: {{ . }}, items: [{key: {{ $pg.ca.key }}, path: ca.crt}]}
+        {{- end }}
 {{- end }}

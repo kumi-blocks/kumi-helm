@@ -20,15 +20,16 @@
 {{- $user := index $db.roles $s.role }}
 {{- $host := $db.host | required "database.host is required" }}
 {{- $port := toString ($db.port | default 5432) }}
-{{- $sslmode := $db.sslmode | default "require" }}
-{{- $params := $s.params | default dict }}
+{{- /* The server proves its name against a CA, or the connection fails (ADR 47). */}}
+{{- $params := merge (dict "sslmode" "verify-full") ($s.params | default dict) }}
+{{- if ($db.ca | default dict).configMap }}{{ $_ := set $params "sslrootcert" "/etc/kumi/ca/ca.crt" }}{{ end }}
 - name: {{ $name }}
   {{- if eq (toString $s.format) "dsn" }}
   {{- $extra := list }}
   {{- range $k, $v := $params }}{{ $extra = append $extra (printf "%s=%s" $k (toString $v)) }}{{ end }}
-  value: {{ printf "user=%s host=%s port=%s sslmode=%s dbname=%s %s" $user $host $port $sslmode $db.name (join " " $extra) | trim | quote }}
+  value: {{ printf "user=%s host=%s port=%s dbname=%s %s" $user $host $port $db.name (join " " $extra) | trim | quote }}
   {{- else }}
-  {{- $query := list (printf "sslmode=%s" $sslmode) }}
+  {{- $query := list }}
   {{- range $k, $v := $params }}{{ $query = append $query (printf "%s=%s" $k (toString $v)) }}{{ end }}
   value: {{ printf "postgres://%s@%s:%s/%s?%s" $user $host $port $db.name (join "&" $query) | quote }}
   {{- end }}
@@ -47,6 +48,15 @@
       {{- range $users }}
       - {key: {{ . }}, path: {{ . }}}
       {{- end }}
+{{- with (.root.Values.database.ca | default dict) }}
+{{- if .configMap }}
+- name: db-ca
+  configMap:
+    name: {{ .configMap }}
+    items:
+      - {key: {{ .key | default "ca.crt" }}, path: ca.crt}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -55,6 +65,11 @@
 - name: db
   mountPath: /etc/kumi/db
   readOnly: true
+{{- if ((.root.Values.database | default dict).ca | default dict).configMap }}
+- name: db-ca
+  mountPath: /etc/kumi/ca
+  readOnly: true
+{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -153,7 +168,7 @@ metadata:
     {{- include "kumi.labels" . | nindent 4 }}
 spec:
   parentRefs:
-    {{- toYaml ($r.parentRefs | required "route.parentRefs is required when route.enabled") | nindent 4 }}
+    {{- tpl (toYaml ($r.parentRefs | required "route.parentRefs is required when route.enabled")) $ | nindent 4 }}
   {{- with $r.hostnames }}
   hostnames:
     {{- range . }}
@@ -170,6 +185,12 @@ spec:
           {{- with .method }}
           method: {{ . }}
           {{- end }}
+      {{- with ($.Values.global | default dict).hstsMaxAge }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{name: Strict-Transport-Security, value: max-age={{ . | int }}}]
+      {{- end }}
       backendRefs:
         - name: {{ include "kumi.componentFullname" (dict "root" $ "name" .component "component" $c) }}
           port: {{ .port | default 8080 }}

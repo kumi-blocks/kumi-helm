@@ -1,0 +1,18 @@
+{{- if .Values.tls.enabled }}
+# The http listener only sends the browser to https. The route of the ACME challenge names a host and an exact path, so
+# it wins over this one.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Values.name }}-https-redirect
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: kumi
+spec:
+  parentRefs:
+    - {name: {{ .Values.name }}, sectionName: http}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect: {scheme: https, port: 443, statusCode: 301}
+{{- end }}

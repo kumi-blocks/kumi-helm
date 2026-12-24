@@ -41,7 +41,9 @@ database:
   host: ""
   port: 5432
   name: nagare
-  sslmode: require
+  # What proves the name of the server (ADR 47): the internal CA, or the one of a managed Postgres. An empty configMap
+  # trusts the authorities of the image, for a server with a public certificate.
+  ca: {configMap: kumi-ca-bundle, key: ca.crt}
   passwordSecret: nagare-db
   roles:
     owner: nagare_owner

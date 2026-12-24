@@ -1,0 +1,134 @@
+{{- $name := printf "%s-bundle" .Values.issuer }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-ca.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" -10 | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-ca.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" -10 | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames:
+      {{- range .Values.versions }}
+      - {{ $.Values.issuer }}-{{ . }}
+      {{- end }}
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-ca.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" -10 | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+{{- range .Values.bundle.namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+  labels:
+    {{- include "kumi-ca.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" -10 | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ $.Values.bundle.name }}]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ . }}
+  labels:
+    {{- include "kumi-ca.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" -10 | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: {{ $.Release.Namespace }}}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-ca.labels" . | nindent 4 }}
+  annotations:
+    {{- include "kumi-ca.hook" 0 | nindent 4 }}
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "kumi-ca.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: bundle
+          image: {{ printf "%s:%s" .Values.images.kubectl.repository .Values.images.kubectl.tag }}
+          command: [sh, -ec]
+          args:
+            - |
+              : > /tmp/ca.crt
+              for secret in {{ range .Values.versions }}{{ $.Values.issuer }}-{{ . }} {{ end }}; do
+                crt=
+                for _ in $(seq 120); do
+                  crt=$(kubectl get secret "$secret" -n {{ .Release.Namespace }} -o 'jsonpath={.data.tls\.crt}' 2>/dev/null) || crt=
+                  [ -n "$crt" ] && break
+                  sleep 2
+                done
+                [ -n "$crt" ] || { echo "the Secret $secret has no certificate" >&2; exit 1; }
+                echo "$crt" | base64 -d >> /tmp/ca.crt
+              done
+              for ns in {{ join " " .Values.bundle.namespaces }}; do
+                kubectl create configmap {{ .Values.bundle.name }} -n "$ns" --from-file=ca.crt=/tmp/ca.crt --dry-run=client -o json |
+                  jq '.metadata.labels = {"app.kubernetes.io/part-of": "kumi"}' > /tmp/bundle.json
+                kubectl apply -f /tmp/bundle.json
+              done
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}

@@ -10,6 +10,10 @@ imagePullSecrets: []
 # A kubernetes.io/basic-auth Secret (username postgres) that the operator uses as the superuser password.
 superuserSecret: kumi-pg-admin
 
+# Who signs the certificate of the server. The clients trust it by the ConfigMap kumi-ca-bundle.
+tls:
+  issuerRef: {kind: ClusterIssuer, name: kumi-ca}
+
 storage:
   size: 5Gi
   storageClass: ""

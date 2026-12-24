@@ -12,5 +12,5 @@ maintainers:
     url: https://github.com/kumi-blocks
 dependencies:
   - name: kumi-common
-    version: 0.2.0
+    version: 0.3.0
     repository: file://../kumi-common

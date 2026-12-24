@@ -22,5 +22,6 @@ render: deps
 test: deps
 	@tests/license-package.sh
 	@tests/global-env.sh
+	@tests/postgres-tls.sh
 
 check: lint render test

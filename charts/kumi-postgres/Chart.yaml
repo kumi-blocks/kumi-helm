@@ -2,7 +2,7 @@ apiVersion: v2
 name: kumi-postgres
 description: "Postgres for Kumi on CloudNativePG: one Cluster with the superuser in an existing Secret. Roles, databases and schemas come from kumi-provision. Needs the CloudNativePG operator."
 type: application
-version: 0.3.0
+version: 0.4.0
 appVersion: "18"
 home: https://github.com/kumi-blocks/kumi-helm
 sources:

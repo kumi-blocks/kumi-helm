@@ -15,11 +15,12 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 | `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
 | `platform-kagi`, `platform-kanri`, `core-kura`, `core-mamori`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
 | `kumi-network` | nega todo o tráfego do ambiente e abre só os fluxos da lista `flows` (ADR 46) |
+| `kumi-ca` | a CA interna do ambiente, criada pelo cert-manager, e o ConfigMap `kumi-ca-bundle` com o que os pods confiam (ADR 47) |
 | `kumi-secrets` | os Secrets do ambiente: gera no cluster o que falta (senhas, chaves EC P-256, chaves AES) e nunca muda o que existe (ADR 35) |
 | `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36), com backup contínuo e restauração num instante (ADR 45) |
 | `kumi-provision` | Jobs idempotentes: roles, bancos e schemas no Postgres, e os tópicos no Kafka (ADR 36) |
 | `kumi-objectstore` | SeaweedFS num pod, S3 com object lock, SSE-S3 e lifecycle; cria os buckets e um usuário por serviço |
-| `kumi-gateway` | GatewayClass, EnvoyProxy e o Gateway onde os HTTPRoute dos serviços se ligam |
+| `kumi-gateway` | GatewayClass, EnvoyProxy e o Gateway onde os HTTPRoute dos serviços se ligam. Com `tls.enabled`, a porta 80 só redireciona e responde ao desafio do certificado |
 | `kumi-lgtm` | `grafana/otel-lgtm` num pod, o destino de observabilidade do dev (ADR 37), com os alertas do backup do Postgres (ADR 45) |
 | `kumi-mailpit` | Mailpit num pod, o servidor de email de teste do dev e do local: recebe tudo o que o Kagi manda e não entrega nada |
 
@@ -84,6 +85,13 @@ flows:
   smtp: {from: [kagi], to: [internet], ports: [587]}
 ```
 
+**CA interna e Postgres.** Todo serviço confere o certificado do Postgres (`sslmode=verify-full`, ADR 47), então o ConfigMap `kumi-ca-bundle` precisa existir no namespace antes do primeiro serviço. Há dois caminhos:
+
+- instale o `kumi-ca` no namespace do cert-manager, antes dos outros. Ele cria a CA e o ConfigMap, e o `kumi-postgres` pede a ela o certificado do servidor. Com o Helm puro, os namespaces de `bundle.namespaces` precisam existir antes;
+- ou use o seu emissor: crie o ConfigMap com a sua CA, em `ca.crt`, e aponte o `tls.issuerRef` do `kumi-postgres` para ele.
+
+Num Postgres gerenciado, ponha em `database.ca` um ConfigMap com a CA da nuvem (na AWS, o [bundle do RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)) e ligue no servidor a recusa de conexão sem TLS (`rds.force_ssl=1`). Trocar a CA interna não tem parada, em três passos: some a versão nova em `versions` e reinicie os pods; torne-a `active` e renove os certificados; tire a antiga e reinicie de novo.
+
 **Tópicos do Kagi.** Os tópicos `kagi.access.v1` e `kagi.key.v1` precisam existir no Kafka de `KAFKA_BROKERS` antes dos serviços, com `cleanup.policy: delete` e retenção acima de `20m`. O `kumi-provision` os cria quando estão em `kafka.topics`; sem ele, crie os dois antes do primeiro `helm install`. A API do Kagi, do Kura, do Mamori, do Kanri, do Nagare e do Kiroku só fica pronta depois de ler o `kagi.access.v1`. Um tópico vazio basta, e nenhum passo da criação dele depende do Kagi: sem o tópico ou sem o broker, o pod fica `0/1`, a verificação do `/readyz` cita o tópico e o log repete um aviso com o erro do broker. `AUTH_REVOCATION_BROKERS` e `AUTH_REVOCATION_TOPIC` no `config` do serviço apontam para outro lugar.
 
 | Sem | O que muda no resto |
@@ -111,7 +119,7 @@ helm template demo charts/core-kura -f charts/core-kura/ci/ci-values.yaml
 | `make deps` | `helm dependency build` nos charts que dependem do `kumi-common` |
 | `make lint` | `helm lint --strict` de cada chart, com cada `ci/*-values.yaml` dele |
 | `make render` | `helm template` de cada chart de aplicação, como o Argo CD faz |
-| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`, e a `KUMI_INSTALLATION` e a `AUTH_TRUSTED_PROXIES` de cada serviço. Precisa de `jq` e `yq` |
+| `make test` | confere as variáveis e o volume do pacote de licença com `kafka` e com `file`, e a `KUMI_INSTALLATION` e a `AUTH_TRUSTED_PROXIES` de cada serviço, e que nenhuma conexão com o Postgres deixa de conferir o servidor. Precisa de `jq` e `yq` |
 | `make check` | `lint`, `render` e `test` |
 
 O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develop`, com o Helm 4.
@@ -129,3 +137,4 @@ O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develo
 - [42: Um padrão único de acesso](https://github.com/kumi-blocks/architecture/blob/develop/adr/42-padrao-unico-de-acesso.md)
 - [45: Backup e restauração do Postgres](https://github.com/kumi-blocks/architecture/blob/develop/adr/45-backup-e-restauracao-do-postgres.md)
 - [46: Política de rede](https://github.com/kumi-blocks/architecture/blob/develop/adr/46-politica-de-rede.md)
+- [47: Cifra em trânsito e no disco](https://github.com/kumi-blocks/architecture/blob/develop/adr/47-cifra-em-transito-e-disco.md)

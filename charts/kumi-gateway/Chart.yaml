@@ -2,7 +2,7 @@ apiVersion: v2
 name: kumi-gateway
 description: "The edge of a Kumi environment (ADR 01): a Gateway API Gateway that only terminates TLS and routes by host and prefix. Each service chart attaches its own HTTPRoute."
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.1.0"
 home: https://github.com/kumi-blocks/kumi-helm
 sources:

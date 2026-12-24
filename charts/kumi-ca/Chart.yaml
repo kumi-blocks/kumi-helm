@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kumi-ca
+description: The internal certificate authority of an environment, and the bundle of what its pods trust (ADR 47).
+type: application
+version: 0.1.0
+home: https://github.com/kumi-blocks/kumi-helm
