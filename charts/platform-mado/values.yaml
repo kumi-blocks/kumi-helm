@@ -27,6 +27,7 @@ serviceAccount:
   annotations: {}
 
 config:
+  DATABASE_APP_ROLE: mado_app
   MADO_CLIENT_SIGNING_RING: mado-client
   KEYS_CIPHER_KEY: mado-sessions
 secretEnv: {}
@@ -34,7 +35,7 @@ existingSecret: ""
 envFromSecrets: []
 files: {}
 
-# Mado migrates into the public schema of its own database, as the owner.
+# Mado migrates into the public schema of its own database as the owner, and runs as the application role.
 database:
   host: ""
   port: 5432
@@ -43,8 +44,9 @@ database:
   passwordSecret: mado-db
   roles:
     owner: mado_owner
+    app: mado_app
   urls:
-    DATABASE_URL: owner
+    DATABASE_URL: app
 
 keys:
   provider: local
@@ -84,7 +86,8 @@ migrations:
   mounts: false
   database:
     urls:
-      DATABASE_URL: owner
+      DATABASE_URL: app
+      DATABASE_MIGRATION_URL: owner
   resources:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 500m, memory: 128Mi}

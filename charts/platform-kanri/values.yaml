@@ -28,6 +28,7 @@ serviceAccount:
   annotations: {}
 
 config:
+  DATABASE_APP_ROLE: kanri_app
   AUTH_AUDIENCE: kanri
   KAGI_AUDIENCE: kagi
 secretEnv: {}
@@ -35,7 +36,7 @@ existingSecret: ""
 envFromSecrets: []
 files: {}
 
-# Kanri migrates into the public schema of its own database, as the owner.
+# Kanri migrates into the public schema of its own database as the owner, and runs as the application role.
 database:
   host: ""
   port: 5432
@@ -44,8 +45,9 @@ database:
   passwordSecret: kanri-db
   roles:
     owner: kanri_owner
+    app: kanri_app
   urls:
-    DATABASE_URL: owner
+    DATABASE_URL: app
 
 # The key the Kanri signs in to Kagi with, as the app <platform tenant>.kanri. Kagi reads the public part in the cluster,
 # at /.well-known/jwks.json of the server's Service, which the route leaves out.
@@ -86,7 +88,8 @@ migrations:
   enabled: true
   database:
     urls:
-      DATABASE_URL: owner
+      DATABASE_URL: app
+      DATABASE_MIGRATION_URL: owner
   resources:
     requests: {cpu: 10m, memory: 32Mi}
     limits: {cpu: 500m, memory: 128Mi}
