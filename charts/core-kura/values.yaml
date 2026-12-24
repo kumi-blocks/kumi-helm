@@ -69,11 +69,6 @@ route:
   rules:
     - {path: /kura, component: server}
 
-networkPolicy:
-  enabled: false
-  from: []
-  probeCIDRs: []
-
 componentDefaults:
   replicas: 1
   resources:

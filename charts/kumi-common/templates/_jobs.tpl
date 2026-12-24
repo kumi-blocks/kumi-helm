@@ -57,6 +57,7 @@ spec:
       annotations:
         checksum/config: {{ toJson (dict "env" $env "secret" $secret) | sha256sum }}
     spec:
+      # Never keeps the failed pods and their logs: with OnFailure the Job deletes its pod when it gives up.
       restartPolicy: Never
       automountServiceAccountToken: false
       {{- with include "kumi.imagePullSecrets" $root | trim }}
@@ -71,6 +72,27 @@ spec:
       {{- with $job.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- $urls := ($job.database | default dict).urls }}
+      {{- if $urls }}
+      # The network policy opens to a pod a moment after it starts (ADR 46), so a first connection can be refused.
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ $job.waitImage | default "postgres:18-alpine" }}
+          command: [sh, -c]
+          args:
+            - |
+              for _ in $(seq 60); do pg_isready -q -t 2 && exit 0; sleep 1; done
+              echo "$PGHOST:$PGPORT did not answer" >&2; exit 1
+          env:
+            - {name: PGHOST, value: {{ $root.Values.database.host | quote }}}
+            - {name: PGPORT, value: {{ $root.Values.database.port | quote }}}
+            # pg_isready signs in as nobody, but it wants a name, and the user of the pod has none.
+            - {name: PGUSER, value: wait}
+          resources:
+            {{- toYaml ($job.resources | default dict) | nindent 12 }}
+          securityContext:
+            {{- include "kumi.containerSecurityContext" . | nindent 12 }}
       {{- end }}
       containers:
         - name: {{ .name }}
@@ -90,7 +112,6 @@ spec:
             {{- if $job.mounts }}
             {{- include "kumi.mountedEnv" $root | nindent 12 }}
             {{- end }}
-            {{- $urls := ($job.database | default dict).urls }}
             {{- include "kumi.databaseEnv" (dict "root" $root "urls" $urls) | nindent 12 }}
           envFrom:
             - configMapRef:

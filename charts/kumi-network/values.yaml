@@ -1,0 +1,102 @@
+# Every pod of these namespaces is denied all traffic, in and out, but DNS and the flows below. Install the chart before
+# their first pod.
+namespaces: [kumi, kumi-observability]
+# Argo CD needs them created here, before the apps that live in them. With plain Helm leave it off and create them first:
+# Helm refuses a namespace that it does not own, the one of --create-namespace included.
+createNamespaces: false
+
+# The two ends of a flow. selector is a LabelSelector of pods, in the namespace kumi unless it says another; cidrs are
+# addresses outside the cluster, with the ones in except left out. An environment with a managed Postgres, Kafka or
+# object storage sets the cidrs of that peer and "selector: null".
+peers:
+  kagi: {selector: {matchLabels: {app.kubernetes.io/name: platform-kagi}}}
+  kanri: {selector: {matchLabels: {app.kubernetes.io/name: platform-kanri}}}
+  kura: {selector: {matchLabels: {app.kubernetes.io/name: core-kura}}}
+  mamori: {selector: {matchLabels: {app.kubernetes.io/name: core-mamori}}}
+  nagare: {selector: {matchLabels: {app.kubernetes.io/name: platform-nagare}}}
+  kiroku: {selector: {matchLabels: {app.kubernetes.io/name: platform-kiroku}}}
+  mado: {selector: {matchLabels: {app.kubernetes.io/name: platform-mado}}}
+
+  # Every pod of the operator, the jobs that create or restore a cluster included.
+  postgres: {selector: {matchExpressions: [{key: cnpg.io/cluster, operator: Exists}]}}
+  kafka: {selector: {matchLabels: {app.kubernetes.io/name: redpanda}}}
+  kafka-setup: {selector: {matchLabels: {app.kubernetes.io/name: redpanda-configuration}}}
+  objectstore: {selector: {matchLabels: {app.kubernetes.io/name: kumi-objectstore}}}
+  objectstore-setup: {selector: {matchLabels: {batch.kubernetes.io/job-name: kumi-objectstore-buckets}}}
+  mail: {selector: {matchLabels: {app.kubernetes.io/name: kumi-mailpit}}}
+  secrets: {selector: {matchLabels: {app.kubernetes.io/name: kumi-secrets}}}
+  provision: {selector: {matchLabels: {app.kubernetes.io/name: kumi-provision}}}
+  # The pod of restore/events.sh of kumi-gitops.
+  restore: {selector: {matchLabels: {app.kubernetes.io/name: kumi-restore}}}
+  # cert-manager answers the HTTP-01 challenge from a pod beside the Gateway.
+  acme: {selector: {matchLabels: {acme.cert-manager.io/http01-solver: "true"}}}
+
+  collector: {namespace: kumi-observability, selector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}}
+  lgtm: {namespace: kumi-observability, selector: {matchLabels: {app.kubernetes.io/name: kumi-lgtm}}}
+
+  # In namespaces that this chart does not close. With NodeLocal DNSCache the pods ask a link-local address instead:
+  # dns: {selector: null, cidrs: [169.254.20.10/32]}.
+  dns: {namespace: kube-system, selector: {matchLabels: {k8s-app: kube-dns}}}
+  gateway: {namespace: envoy-gateway-system, selector: {matchLabels: {app.kubernetes.io/name: envoy}}}
+  postgres-operator: {namespace: cnpg-system, selector: {matchLabels: {app.kubernetes.io/name: cloudnative-pg}}}
+
+  # The policy sees the address of the API server, not of the Service kubernetes. Narrow it where it is known.
+  api-server: {cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]}
+  # Any public address. The addresses left out are the ones that Nagare refuses to call; an environment whose pods, nodes
+  # or databases have public addresses adds them.
+  internet:
+    cidrs: [0.0.0.0/0, "::/0"]
+    except:
+      - 0.0.0.0/8
+      - 10.0.0.0/8
+      - 100.64.0.0/10
+      - 127.0.0.0/8
+      - 169.254.0.0/16
+      - 172.16.0.0/12
+      - 192.0.0.0/24
+      - 192.0.2.0/24
+      - 192.88.99.0/24
+      - 192.168.0.0/16
+      - 198.18.0.0/15
+      - 198.51.100.0/24
+      - 203.0.113.0/24
+      - 224.0.0.0/4
+      - 240.0.0.0/4
+      - "::/127"
+      - "64:ff9b::/96"
+      - "64:ff9b:1::/48"
+      - "100::/64"
+      - "2001::/23"
+      - "2001:db8::/32"
+      - "2002::/16"
+      - "fc00::/7"
+      - "fe80::/10"
+      - "ff00::/8"
+
+# One flow opens both ends: the way out of "from" and the way in of "to". The ports are the ones of the pods, not of
+# their Services. An environment adds a flow under a new name, or closes one with null.
+flows:
+  api: {from: [gateway], to: [kura, mamori, nagare, kiroku, mado], ports: [8080]}
+  sign-in: {from: [gateway], to: [kagi], ports: [8000]}
+  console: {from: [mado], to: [kanri, kura, mamori, nagare, kiroku], ports: [8080]}
+  # The keys that check a token, and the calls of the console and of the Kanri.
+  identity: {from: [kanri, kura, mamori, nagare, kiroku, mado], to: [kagi], ports: [8000]}
+  # Kagi reads the public keys of the apps that sign in with their own.
+  client-keys: {from: [kagi], to: [kanri, mado], ports: [8080]}
+  databases: {from: [kagi, kanri, kura, mamori, nagare, kiroku, mado, provision, restore], to: [postgres], ports: [5432]}
+  events: {from: [kagi, kanri, kura, mamori, nagare, kiroku, provision, restore, collector], to: [kafka], ports: [9092]}
+  files: {from: [kagi, kiroku, postgres, objectstore-setup], to: [objectstore], ports: [8333]}
+  telemetry: {from: [kagi, kanri, kura, mamori, nagare, kiroku, mado], to: [collector], ports: [4317, 4318]}
+  mail: {from: [kagi], to: [mail], ports: [1025]}
+  # The identity providers of the customers.
+  sign-in-providers: {from: [kagi], to: [internet], ports: [443]}
+  # The ports that Nagare accepts in the URL of an endpoint.
+  webhooks: {from: [nagare], to: [internet], ports: [443, 1024-65535]}
+
+  postgres-replication: {from: [postgres], to: [postgres], ports: [5432, 8000]}
+  postgres-control: {from: [postgres-operator], to: [postgres], ports: [5432, 8000]}
+  postgres-metrics: {from: [collector], to: [postgres], ports: [9187]}
+  kafka-cluster: {from: [kafka, kafka-setup], to: [kafka], ports: [9092, 9644, 33145]}
+  observability: {from: [collector], to: [lgtm], ports: [4318]}
+  acme: {from: [gateway], to: [acme], ports: [8089]}
+  cluster-api: {from: [postgres, secrets], to: [api-server], ports: [443, 6443]}

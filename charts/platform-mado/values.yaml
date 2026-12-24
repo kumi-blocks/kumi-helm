@@ -66,11 +66,6 @@ route:
   rules:
     - {path: /, component: server}
 
-networkPolicy:
-  enabled: false
-  from: []
-  probeCIDRs: []
-
 componentDefaults:
   replicas: 1
   resources:

@@ -111,6 +111,8 @@ spec:
           args:
             - |
               ns={{ .Release.Namespace | quote }}
+              # The network policy opens to a pod a moment after it starts (ADR 46).
+              for _ in $(seq 60); do kubectl get --raw /readyz >/dev/null 2>&1 && break; sleep 1; done
               ensure() {
                 secret=$1 type=$2
                 if ! kubectl get secret "$secret" -n "$ns" -o json > /tmp/current.json 2>/tmp/err; then

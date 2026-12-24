@@ -1,0 +1,6 @@
+# A customer with a managed Postgres, whose Kafka is in the cluster.
+peers:
+  postgres: {selector: null, cidrs: [10.20.0.0/24]}
+flows:
+  mail: null
+  smtp: {from: [kagi], to: [internet], ports: [587]}

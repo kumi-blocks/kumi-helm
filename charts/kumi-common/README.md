@@ -27,12 +27,14 @@ Cada entrada de `components` vira um Deployment `<chart>-<componente>` com `RUN_
 | `license.enabled`, `.secret`, `.devTrustedKeys` | monta o `license.jwt` do Secret do pacote em `/etc/kumi/license` e define `LICENSE_FILE`; `devTrustedKeys` só para imagens `kumi_dev` |
 | `tenancy.feed` | `TENANCY_FEED`; com `file`, monta o `tenants.json` do mesmo Secret (`license.secret`), no mesmo volume, e define `TENANCY_FEED_FILE` |
 | `route.enabled`, `.parentRefs`, `.hostnames`, `.rules` | um HTTPRoute; cada regra é `{path, component, port}` |
-| `networkPolicy`, `serviceAccount` | como antes: NetworkPolicy de entrada e uma ServiceAccount sem token |
+| `serviceAccount` | uma ServiceAccount sem token. Quem fala com quem fica no chart `kumi-network` (ADR 46) |
 
 Por componente: `enabled`, `replicas`, `runMode`, `config`, `database.urls`, `ports`, `probes`, `service`, `autoscaling`, `pdb`, `resources`, `podSecurityContext`, `securityContext`, `strategy`, `extraVolumes`, `extraVolumeMounts`, `env`.
 
 ## Migrações
 
 `migrations.enabled` cria um Job (hook `pre-install,pre-upgrade`, que o Argo CD roda como `PreSync`) com a imagem do serviço e `migrate up`, o `config` do chart, as montagens (`mounts`) e as URLs de `migrations.database.urls`.
+
+Antes dele, `wait-for-postgres` espera o banco responder por até 60 tentativas, porque a política de rede só abre para um pod um instante depois que ele nasce (ADR 46). A imagem é a `postgres:18-alpine`; `migrations.waitImage` a troca por uma do registry do cliente. Um job que falha deixa os pods, e `kubectl logs` mostra a causa.
 
 Toda mudança em `config` muda a anotação `checksum/config` e reinicia os pods.

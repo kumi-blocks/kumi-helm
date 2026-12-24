@@ -20,6 +20,8 @@ in an ADR, never here. A new line here must name something an agent would get wr
 
 # Gotchas
 
+- A connection that no line of `flows` in `charts/kumi-network/values.yaml` opens is refused or hangs (ADR 46). Add the line with the feature that needs it. The ports are the ones of the pods, not of the Services.
+- The network policy opens to a pod a moment after it starts. A Job waits for its target in a loop before it works. Do not use `restartPolicy: OnFailure` for that: the pod and its logs are gone when the Job gives up.
 - `license.jwt` and `tenants.json` are a pair (ADR 39): one Secret, one volume, no `subPath`.
 - Argo CD reads these charts from git at the `helmRevision` of the environment (`develop` in dev). A change reaches dev only after it merges. The local k3d environment in `kumi-gitops` reads a snapshot of the working tree instead.
 - Argo CD renders with `helm template`, so `lookup` returns nothing. Do not use it to keep state between syncs.

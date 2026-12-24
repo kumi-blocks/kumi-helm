@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kumi-network
+description: Who may talk to whom in an environment; everything else is denied (ADR 46).
+type: application
+version: 0.1.0

@@ -1,0 +1,65 @@
+{{- range .Values.namespaces }}
+{{- if $.Values.createNamespaces }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ . }}
+  annotations:
+    # The namespace holds every app and the volumes of the databases: neither Helm nor Argo CD takes it out with this one.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ . }}
+  labels:
+    {{- include "kumi-network.labels" $ | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: {{ include "kumi-network.peers" (dict "root" $ "flow" "dns" "names" (list "dns")) }}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+{{- end }}
+{{- range $name, $peer := .Values.peers }}
+{{- $ns := include "kumi-network.namespace" $peer }}
+{{- if and $peer.selector (has $ns $.Values.namespaces) }}
+{{- $ingress := list }}
+{{- $egress := list }}
+{{- range $flow, $f := $.Values.flows }}
+{{- if $f }}
+{{- $ports := include "kumi-network.ports" $f.ports | fromJsonArray }}
+{{- if has $name $f.to }}
+{{- $ingress = append $ingress (dict "from" (include "kumi-network.peers" (dict "root" $ "flow" $flow "names" $f.from) | fromJsonArray) "ports" $ports) }}
+{{- end }}
+{{- if has $name $f.from }}
+{{- $egress = append $egress (dict "to" (include "kumi-network.peers" (dict "root" $ "flow" $flow "names" $f.to) | fromJsonArray) "ports" $ports) }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "kumi-network.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    {{- toYaml $peer.selector | nindent 4 }}
+  policyTypes: [Ingress, Egress]
+  {{- with $ingress }}
+  ingress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $egress }}
+  egress:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}

@@ -12,8 +12,9 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 
 | Chart | O que é |
 |---|---|
-| `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, NetworkPolicy, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
+| `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
 | `platform-kagi`, `platform-kanri`, `core-kura`, `core-mamori`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
+| `kumi-network` | nega todo o tráfego do ambiente e abre só os fluxos da lista `flows` (ADR 46) |
 | `kumi-secrets` | os Secrets do ambiente: gera no cluster o que falta (senhas, chaves EC P-256, chaves AES) e nunca muda o que existe (ADR 35) |
 | `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36), com backup contínuo e restauração num instante (ADR 45) |
 | `kumi-provision` | Jobs idempotentes: roles, bancos e schemas no Postgres, e os tópicos no Kafka (ADR 36) |
@@ -43,7 +44,7 @@ O Kagi só aceita `PUT /v1/tenants/{tenant_id}` do app do Kanri, `<tenant da pla
 - `platform-kanri`: o anel `kanri-client` do bloco `keys` assina. No `local`, é a chave `kanri-client.pem` (EC P-256) do Secret `kanri-keys`. O ambiente define `KAGI_CLIENT_ID: <tenant da plataforma>.kanri`;
 - `platform-kagi`: o ambiente define `KAGI_SERVICES: kanri=http://<serviço do Kanri>.<namespace>.svc.cluster.local:8080/.well-known/jwks.json`, de onde o Kagi lê a parte pública. Também vale um `https`.
 
-O JWKS só responde dentro do cluster: a rota pública do Kanri leva apenas `/kanri`. Com `networkPolicy.enabled`, a do Kanri precisa aceitar os pods do Kagi.
+O JWKS só responde dentro do cluster: a rota pública do Kanri leva apenas `/kanri`.
 
 Nenhum dos dois precisa do outro para subir. Num ambiente que já existe, atualize o Kagi antes do Kanri: até lá, os tenants novos ficam em `provisioning` e o Kanri tenta de novo sozinho.
 
@@ -73,6 +74,16 @@ O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume 
 
 **Values.** `global.installation: byoc` em todos os charts. `tenancy.feed: file` no Kura, no Mamori, no Nagare, no Kiroku e no Mado. O Mado leva também `MADO_CONTRACT_SOURCE: file` e fica sem `MADO_UPSTREAM_KANRI_URL`. `global.trustedProxies` leva a rede do gateway do cliente e a dos pods do Mado. `AUTH_DPOP_ORIGINS` no `config` de cada serviço leva as origens por onde ele é chamado: a pública e a do seu `MADO_UPSTREAM_<SERVIÇO>_URL`, quando o Mado usa um endereço interno. Se faltar a segunda, o console não fala com o serviço.
 
+**Rede.** Instale o `kumi-network` antes dos outros, num cluster cujo CNI aplica `NetworkPolicy`; um que não aplica aceita a política e a ignora. Com o Helm puro, os namespaces da lista `namespaces` precisam existir antes: crie-os com `kubectl create namespace` ou tire da lista o que não usa. `createNamespaces: true` é para o Argo CD: o Helm recusa um namespace que já existe. Com Postgres, Kafka ou object storage gerenciados, troque o seletor do destino pelos endereços dele, e some à exclusão de `internet` os endereços públicos da sua própria rede. Num cluster com NodeLocal DNSCache, o pod consulta um endereço link-local, e não o pod do CoreDNS: troque o destino `dns` por ele, ou nenhum nome resolve. Uma integração nova é uma linha em `flows`:
+
+```yaml
+peers:
+  postgres: {selector: null, cidrs: [10.20.0.0/24]}
+  dns: {selector: null, cidrs: [169.254.20.10/32]}  # só com NodeLocal DNSCache; o endereço é o do seu cluster
+flows:
+  smtp: {from: [kagi], to: [internet], ports: [587]}
+```
+
 **Tópicos do Kagi.** Os tópicos `kagi.access.v1` e `kagi.key.v1` precisam existir no Kafka de `KAFKA_BROKERS` antes dos serviços, com `cleanup.policy: delete` e retenção acima de `20m`. O `kumi-provision` os cria quando estão em `kafka.topics`; sem ele, crie os dois antes do primeiro `helm install`. A API do Kagi, do Kura, do Mamori, do Kanri, do Nagare e do Kiroku só fica pronta depois de ler o `kagi.access.v1`. Um tópico vazio basta, e nenhum passo da criação dele depende do Kagi: sem o tópico ou sem o broker, o pod fica `0/1`, a verificação do `/readyz` cita o tópico e o log repete um aviso com o erro do broker. `AUTH_REVOCATION_BROKERS` e `AUTH_REVOCATION_TOPIC` no `config` do serviço apontam para outro lugar.
 
 | Sem | O que muda no resto |
@@ -80,7 +91,7 @@ O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume 
 | Nagare | `MADO_UPSTREAM_NAGARE_URL` vazia. O banco e os tópicos do Nagare saem do `kumi-provision` |
 | Kiroku | `AUDIT_ACCESS_READS: "off"` em todos os serviços e `MADO_UPSTREAM_KIROKU_URL` vazia. Com `kiroku`, o `/readyz` de cada serviço espera o tópico `kiroku.settings.v1`, que pode não existir. O banco, os buckets e os tópicos do Kiroku saem da provisão |
 
-Escreva `"off"` com aspas: sem elas o YAML lê `false`, e o serviço recusa o valor. O HTTPRoute e a NetworkPolicy de cada serviço vêm no chart dele, então não sobra rota nem regra de uma extensão que não foi instalada. Exemplos em `charts/<chart>/ci/byoc-values.yaml`.
+Escreva `"off"` com aspas: sem elas o YAML lê `false`, e o serviço recusa o valor. O HTTPRoute de cada serviço vem no chart dele, então não sobra rota de uma extensão que não foi instalada. Exemplos em `charts/<chart>/ci/byoc-values.yaml`.
 
 **Postgres.** Gerenciado, com o backup da nuvem, ou o chart `kumi-postgres` com `instances: 3` e `backup.enabled: true`. Os requisitos de cada um estão no ADR 45, e o roteiro de restauração, em [`docs/restauracao.md` do `kumi-gitops`](https://github.com/kumi-blocks/kumi-gitops/blob/develop/docs/restauracao.md).
 
@@ -117,3 +128,4 @@ O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develo
 - [41: Nagare e Kiroku são extensões](https://github.com/kumi-blocks/architecture/blob/develop/adr/41-nagare-e-kiroku-sao-extensoes.md)
 - [42: Um padrão único de acesso](https://github.com/kumi-blocks/architecture/blob/develop/adr/42-padrao-unico-de-acesso.md)
 - [45: Backup e restauração do Postgres](https://github.com/kumi-blocks/architecture/blob/develop/adr/45-backup-e-restauracao-do-postgres.md)
+- [46: Política de rede](https://github.com/kumi-blocks/architecture/blob/develop/adr/46-politica-de-rede.md)

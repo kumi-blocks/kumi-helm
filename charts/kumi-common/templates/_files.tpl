@@ -183,7 +183,6 @@ spec:
 {{ include "kumi.deployments" . }}
 {{ include "kumi.services" . }}
 {{ include "kumi.autoscaling" . }}
-{{ include "kumi.networkPolicies" . }}
 {{ include "kumi.migrationsJob" . }}
 {{ include "kumi.httpRoutes" . }}
 {{- end -}}
