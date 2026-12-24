@@ -1,0 +1,60 @@
+apiVersion: 1
+# Each expression returns a series only while something is broken, so a series is an alert and no series is health. An
+# environment with its own Prometheus copies the expressions.
+groups:
+  - orgId: 1
+    name: postgres-backup
+    folder: Kumi
+    interval: 1m
+    rules:
+      - uid: kumi-pg-backup-late
+        title: PostgresBackupLate
+        condition: broken
+        for: 15m
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: No base backup in 26 hours. The schedule tries once a day and does not repeat a failed one.
+        data:
+          - refId: broken
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: broken
+              instant: true
+              expr: >-
+                max by (instance) (time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600
+      - uid: kumi-pg-archive-stalled
+        title: PostgresArchiveStalled
+        condition: broken
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: WAL waits to be archived. What a lost disk would lose grows, and so does the disk in use.
+        data:
+          - refId: broken
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: broken
+              instant: true
+              expr: >-
+                max by (instance) (cnpg_collector_pg_wal_archive_status{value="ready"}) > 5
+      - uid: kumi-pg-metrics-missing
+        title: PostgresMetricsMissing
+        condition: broken
+        for: 10m
+        noDataState: OK
+        execErrState: Alerting
+        annotations:
+          summary: No Postgres instance reports metrics, so the other two alerts are blind.
+        data:
+          - refId: broken
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: broken
+              instant: true
+              expr: >-
+                absent(cnpg_collector_up)

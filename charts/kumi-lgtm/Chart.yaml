@@ -2,7 +2,7 @@ apiVersion: v2
 name: kumi-lgtm
 description: "Observability for dev and local clusters in one pod (grafana/otel-lgtm: OTel Collector, Prometheus, Loki, Tempo and Grafana). Not for BYOC: there the services export to the customer's collector."
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.44.0"
 home: https://github.com/kumi-blocks/kumi-helm
 sources:

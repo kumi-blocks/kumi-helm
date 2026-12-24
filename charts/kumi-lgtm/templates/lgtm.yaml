@@ -54,6 +54,8 @@ spec:
         app.kubernetes.io/name: {{ .Chart.Name }}
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/part-of: kumi
+      annotations:
+        checksum/alerts: {{ .Files.Get "files/alerts.yaml" | sha256sum }}
     spec:
       automountServiceAccountToken: false
       containers:
@@ -72,10 +74,27 @@ spec:
             allowPrivilegeEscalation: false
           volumeMounts:
             - {name: data, mountPath: /data}
+            - {name: alerts, mountPath: /otel-lgtm/grafana/conf/provisioning/alerting}
       volumes:
+        - name: alerts
+          configMap: {name: {{ .Release.Name }}-alerts}
         - name: data
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim: {claimName: {{ .Release.Name }}}
           {{- else }}
           emptyDir: {sizeLimit: 2Gi}
           {{- end }}
+---
+# Grafana reads the rules when it starts.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-alerts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: kumi
+data:
+  alerts.yaml: |
+    {{- .Files.Get "files/alerts.yaml" | nindent 4 }}
