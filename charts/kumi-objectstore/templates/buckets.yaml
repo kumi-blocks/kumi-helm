@@ -37,6 +37,10 @@ spec:
               fi
               {{- if .objectLock }}
               aws s3api get-object-lock-configuration --bucket {{ .name }} --query ObjectLockConfiguration.ObjectLockEnabled --output text | grep -qx Enabled
+              {{- with .lockDays }}
+              aws s3api put-object-lock-configuration --bucket {{ $b.name }} \
+                --object-lock-configuration '{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":{{ . }}}}}'
+              {{- end }}
               {{- end }}
               {{- if .encryption }}
               aws s3api put-bucket-encryption --bucket {{ .name }} \
@@ -44,7 +48,7 @@ spec:
               {{- end }}
               {{- with .expireDays }}
               aws s3api put-bucket-lifecycle-configuration --bucket {{ $b.name }} \
-                --lifecycle-configuration '{"Rules":[{"ID":"expire","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":{{ . }}}}]}'
+                --lifecycle-configuration '{"Rules":[{"ID":"expire","Status":"Enabled","Filter":{"Prefix":""},"Expiration":{"Days":{{ . }}}{{ if $b.objectLock }},"NoncurrentVersionExpiration":{"NoncurrentDays":1}{{ end }}}]}'
               {{- end }}
               echo "bucket {{ .name }} ready"
               {{- end }}

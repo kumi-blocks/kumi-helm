@@ -7,12 +7,15 @@ region: us-east-1
 # Secrets with the keys STORAGE_S3_ACCESS_KEY and STORAGE_S3_SECRET_KEY: the admin, used only to create buckets, and
 # one per service, limited to its buckets. Identities are read when the pod starts. SeaweedFS puts bucket settings
 # (encryption, lifecycle) behind Admin, which the services read on startup, so each user is Admin of its buckets only.
+# admin: false leaves that out, for a user that reads no settings.
 adminSecret: kumi-s3-admin
 users: []
 #  - {name: kiroku, secret: kiroku-storage, buckets: [kiroku-archive, kiroku-exports]}
 
 # objectLock: created with object lock (it cannot be turned on later); encryption: SSE-S3 by default;
-# expireDays: a lifecycle rule that deletes objects after that many days.
+# lockDays: nobody deletes or shortens a new object for that many days (compliance mode), needs objectLock;
+# expireDays: a lifecycle rule that deletes objects after that many days. With objectLock the object is versioned, and
+# the rule deletes the version one day after it expires.
 buckets: []
 #  - {name: kiroku-archive, objectLock: true, encryption: true}
 

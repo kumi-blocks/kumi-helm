@@ -18,9 +18,11 @@ capabilities: {drop: [ALL]}
 
 {{- define "kumi-objectstore.actions" -}}
 {{- $actions := list -}}
+{{- $grants := list "Read" "Write" "List" "Tagging" -}}
+{{- if ne (toString .admin) "false" -}}{{- $grants = append $grants "Admin" -}}{{- end -}}
 {{- range .buckets -}}
 {{- $b := . -}}
-{{- range list "Read" "Write" "List" "Tagging" "Admin" -}}
+{{- range $grants -}}
 {{- $actions = append $actions (printf "%q" (printf "%s:%s" . $b)) -}}
 {{- end -}}
 {{- end -}}

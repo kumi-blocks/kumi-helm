@@ -1,4 +1,6 @@
 users:
   - {name: kiroku, secret: kiroku-storage, buckets: [kiroku-archive]}
+  - {name: backup, secret: backup-storage, buckets: [backup], admin: false}
 buckets:
+  - {name: backup, objectLock: true, encryption: true, lockDays: 30, expireDays: 32}
   - {name: kiroku-archive, objectLock: true, encryption: true, expireDays: 8}
