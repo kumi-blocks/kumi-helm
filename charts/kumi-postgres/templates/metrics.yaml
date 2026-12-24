@@ -1,0 +1,15 @@
+# The metrics of every Postgres instance of the namespace, one address per pod, for a scraper that finds them by DNS.
+# It follows no cluster name, so a restored cluster is watched from its first minute.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    cnpg.io/podRole: instance
+  ports:
+    - {name: metrics, port: 9187, targetPort: 9187}

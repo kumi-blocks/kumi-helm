@@ -2,8 +2,9 @@
 clusterName: ""
 
 instances: 1
-# Postgres image; empty means the operator's default.
-imageName: ""
+# Pinned: the operator's default moves to a new major version with the operator, and a backup restores only on the major
+# version that wrote it.
+imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie
 imagePullSecrets: []
 
 # A kubernetes.io/basic-auth Secret (username postgres) that the operator uses as the superuser password.
@@ -19,3 +20,32 @@ resources:
 
 parameters:
   max_connections: "200"
+  # A segment is archived at least this often while there are writes: the most a lost cluster can lose, plus the upload.
+  archive_timeout: 1min
+
+# Continuous backup to an S3 bucket through the Barman Cloud plugin: a base backup on the schedule plus every WAL
+# segment, which together restore any instant since the oldest base backup. The bucket needs versioning, object lock and
+# a lifecycle rule; see the README.
+backup:
+  enabled: false
+  # s3://<bucket>/<path>. Each cluster writes under its own name.
+  destinationPath: ""
+  # Empty means AWS.
+  endpointURL: ""
+  # A Secret with STORAGE_S3_ACCESS_KEY and STORAGE_S3_SECRET_KEY; empty means the IAM role of the service account.
+  credentialsSecret: ""
+  serviceAccountAnnotations: {}
+  #  eks.amazonaws.com/role-arn: arn:aws:iam::<account>:role/<role>
+  # Server-side encryption asked for on every upload: AES256, or aws:kms with the default key of the bucket.
+  encryption: AES256
+  # Cron with seconds, in UTC.
+  schedule: "0 0 5 * * *"
+  walMaxParallel: 4
+  sidecarResources: {}
+
+# Creates the cluster from a backup instead of empty. clusterName has to be a name that never archived to the bucket.
+recovery:
+  # Name of the cluster that wrote the backup; empty means no recovery.
+  source: ""
+  # The instant to stop at, as RFC 3339 (2026-12-24T14:05:00Z); empty means the end of the archive.
+  targetTime: ""

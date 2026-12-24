@@ -1,0 +1,6 @@
+clusterName: kumi-pg
+backup:
+  enabled: true
+  destinationPath: s3://kumi-pg-backup/
+  endpointURL: http://kumi-objectstore:8333
+  credentialsSecret: kumi-pg-backup

@@ -15,11 +15,11 @@ Os values de cada ambiente ficam no `kumi-gitops`, não aqui. Os values deste re
 | `kumi-common` | biblioteca: Deployments por `RUN_MODE`, Services, ConfigMaps, HTTPRoute, NetworkPolicy, HPA/PDB e o Job de migração. Os charts de serviço só chamam `kumi.all` |
 | `platform-kagi`, `platform-kanri`, `core-kura`, `core-mamori`, `platform-nagare`, `platform-kiroku`, `platform-mado` | um por serviço, cada um com um componente `server` em `RUN_MODE=all` |
 | `kumi-secrets` | os Secrets do ambiente: gera no cluster o que falta (senhas, chaves EC P-256, chaves AES) e nunca muda o que existe (ADR 35) |
-| `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36) |
+| `kumi-postgres` | um `Cluster` do CloudNativePG (ADR 36), com backup contínuo e restauração num instante (ADR 45) |
 | `kumi-provision` | Jobs idempotentes: roles, bancos e schemas no Postgres, e os tópicos no Kafka (ADR 36) |
 | `kumi-objectstore` | SeaweedFS num pod, S3 com object lock, SSE-S3 e lifecycle; cria os buckets e um usuário por serviço |
 | `kumi-gateway` | GatewayClass, EnvoyProxy e o Gateway onde os HTTPRoute dos serviços se ligam |
-| `kumi-lgtm` | `grafana/otel-lgtm` num pod, o destino de observabilidade do dev (ADR 37) |
+| `kumi-lgtm` | `grafana/otel-lgtm` num pod, o destino de observabilidade do dev (ADR 37), com os alertas do backup do Postgres (ADR 45) |
 | `kumi-mailpit` | Mailpit num pod, o servidor de email de teste do dev e do local: recebe tudo o que o Kagi manda e não entrega nada |
 
 ## Configuração: como um serviço recebe o ambiente
@@ -82,6 +82,8 @@ O chart monta os dois num volume só, sem `subPath`, e o kubelet troca o volume 
 
 Escreva `"off"` com aspas: sem elas o YAML lê `false`, e o serviço recusa o valor. O HTTPRoute e a NetworkPolicy de cada serviço vêm no chart dele, então não sobra rota nem regra de uma extensão que não foi instalada. Exemplos em `charts/<chart>/ci/byoc-values.yaml`.
 
+**Postgres.** Gerenciado, com o backup da nuvem, ou o chart `kumi-postgres` com `instances: 3` e `backup.enabled: true`. Os requisitos de cada um estão no ADR 45, e o roteiro de restauração, em [`docs/restauracao.md` do `kumi-gitops`](https://github.com/kumi-blocks/kumi-gitops/blob/develop/docs/restauracao.md).
+
 ## Rodar
 
 Os charts não rodam sozinhos: o `kumi-gitops` instala todos num cluster, em ondas (`bootstrap/up.sh` ou `local/up.sh` de lá). Para ver o que um chart gera:
@@ -114,3 +116,4 @@ O CI (`.github/workflows/ci.yml`) roda `make check` em todo PR e push na `develo
 - [39: Licença emitida e guardada pelo Kanri](https://github.com/kumi-blocks/architecture/blob/develop/adr/39-licenca-emitida-e-guardada-pelo-kanri.md)
 - [41: Nagare e Kiroku são extensões](https://github.com/kumi-blocks/architecture/blob/develop/adr/41-nagare-e-kiroku-sao-extensoes.md)
 - [42: Um padrão único de acesso](https://github.com/kumi-blocks/architecture/blob/develop/adr/42-padrao-unico-de-acesso.md)
+- [45: Backup e restauração do Postgres](https://github.com/kumi-blocks/architecture/blob/develop/adr/45-backup-e-restauracao-do-postgres.md)

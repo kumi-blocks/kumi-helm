@@ -1,3 +1,7 @@
+{{- with .Values.recovery.source }}
+{{- if not $.Values.backup.enabled }}{{ fail "recovery needs backup.enabled: the backup is read from its bucket" }}{{ end }}
+{{- if eq . (include "kumi-postgres.cluster" $) }}{{ fail "recovery creates a new cluster: clusterName must differ from recovery.source" }}{{ end }}
+{{- end }}
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -5,6 +9,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "kumi-postgres.labels" . | nindent 4 }}
+  annotations:
+    # A database leaves only by hand: neither a renamed cluster nor a deleted Application takes it along.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   instances: {{ .Values.instances }}
   {{- with .Values.imageName }}
@@ -33,3 +40,32 @@ spec:
       {{- range $k, $v := .Values.parameters }}
       {{ $k }}: {{ $v | toString | quote }}
       {{- end }}
+  {{- if .Values.backup.enabled }}
+  {{- with .Values.backup.serviceAccountAnnotations }}
+  serviceAccountTemplate:
+    metadata:
+      annotations:
+        {{- toYaml . | nindent 8 }}
+  {{- end }}
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ .Release.Name }}
+  {{- end }}
+  {{- with .Values.recovery.source }}
+  bootstrap:
+    recovery:
+      source: {{ . }}
+      {{- with $.Values.recovery.targetTime }}
+      recoveryTarget:
+        targetTime: {{ . | quote }}
+      {{- end }}
+  externalClusters:
+    - name: {{ . }}
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: {{ $.Release.Name }}
+          serverName: {{ . }}
+  {{- end }}

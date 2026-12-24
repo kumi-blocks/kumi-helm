@@ -1,0 +1,9 @@
+clusterName: kumi-pg-20261224
+backup:
+  enabled: true
+  destinationPath: s3://kumi-pg-backup/
+  serviceAccountAnnotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::000000000000:role/kumi-pg-backup
+recovery:
+  source: kumi-pg
+  targetTime: "2026-12-24T14:05:00Z"

@@ -1,0 +1,62 @@
+{{- if .Values.backup.enabled }}
+{{- $b := .Values.backup }}
+# No retentionPolicy: with it the database would hold a credential that deletes backups. The lifecycle rule of the
+# bucket expires them instead.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ .Release.Name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+spec:
+  configuration:
+    destinationPath: {{ $b.destinationPath | required "backup.destinationPath is required" | quote }}
+    {{- with $b.endpointURL }}
+    endpointURL: {{ . | quote }}
+    {{- end }}
+    s3Credentials:
+      {{- if $b.credentialsSecret }}
+      accessKeyId: {name: {{ $b.credentialsSecret }}, key: STORAGE_S3_ACCESS_KEY}
+      secretAccessKey: {name: {{ $b.credentialsSecret }}, key: STORAGE_S3_SECRET_KEY}
+      {{- else }}
+      inheritFromIAMRole: true
+      {{- end }}
+    wal:
+      compression: gzip
+      maxParallel: {{ $b.walMaxParallel }}
+      {{- with $b.encryption }}
+      encryption: {{ . }}
+      {{- end }}
+    data:
+      compression: gzip
+      {{- with $b.encryption }}
+      encryption: {{ . }}
+      {{- end }}
+  {{- with $b.sidecarResources }}
+  instanceSidecarConfiguration:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ include "kumi-postgres.cluster" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kumi-postgres.labels" . | nindent 4 }}
+  annotations:
+    # Stays with its cluster while a restored one is being checked.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  cluster:
+    name: {{ include "kumi-postgres.cluster" . }}
+  schedule: {{ $b.schedule | quote }}
+  # The archive restores nothing before the first base backup.
+  immediate: true
+  backupOwnerReference: cluster
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+{{- end }}
