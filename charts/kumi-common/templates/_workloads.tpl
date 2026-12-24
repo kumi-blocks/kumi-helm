@@ -71,7 +71,8 @@ metadata:
     {{- include "kumi.componentLabels" (dict "root" $ "name" $name) | nindent 4 }}
 spec:
   {{- if not $autoscaling.enabled }}
-  replicas: {{ $c.replicas | default 1 }}
+  {{- /* Zero counts: it stops the component, which a restore needs (kumi-gitops, docs/restauracao.md). */}}
+  replicas: {{ ternary 1 $c.replicas (kindIs "invalid" $c.replicas) }}
   {{- end }}
   revisionHistoryLimit: 3
   {{- with $c.strategy }}
